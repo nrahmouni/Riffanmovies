@@ -1,0 +1,4 @@
+.env
+media/
+deploy/catalog.json
+web/node_modules/

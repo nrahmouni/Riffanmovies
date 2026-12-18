@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "id": "ejemplo",
+      "title": "Título de ejemplo (sustituir por el catálogo original)",
+      "kind": "movie",
+      "description": "Reemplazar por el contenido autorizado disponible.",
+      "genre": "Documental",
+      "year": "2026",
+      "sources": [{"name": "Archivo local", "file": "ejemplo.mp4"}]
+    }
+  ]
+}

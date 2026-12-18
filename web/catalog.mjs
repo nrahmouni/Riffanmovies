@@ -1,0 +1,102 @@
+import {createHash} from 'node:crypto';
+import {readdir, realpath, readFile, stat} from 'node:fs/promises';
+import path from 'node:path';
+
+export const VIDEO_EXT = new Set(['.mp4','.webm','.m4v','.ogv','.mov','.m3u8','.ts','.m4s']);
+export const IMAGE_EXT = new Set(['.jpg','.jpeg','.png','.webp','.avif']);
+const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0,20);
+const str = (v) => typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
+const first = (...values) => values.map(str).find(Boolean) || '';
+const arr = (v) => Array.isArray(v) ? v : [];
+function safeHttps(v) { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch { return ''; } }
+export function safeRelative(file) {
+  return typeof file === 'string' && file.length > 0 && !file.includes('\\') && !file.includes('\0') &&
+    !file.startsWith('/') && file.split('/').every(p => p && p !== '.' && p !== '..' && !p.startsWith('.'));
+}
+export async function resolveMedia(root, rel, extensions = new Set([...VIDEO_EXT,...IMAGE_EXT])) {
+  if (!safeRelative(rel) || !extensions.has(path.extname(rel).toLowerCase())) return null;
+  try {
+    const base=await realpath(root), candidate=await realpath(path.join(base,rel));
+    if (!candidate.startsWith(base+path.sep)) return null;
+    const s=await stat(candidate);
+    return s.isFile() ? {file:candidate,stat:s} : null;
+  } catch { return null; }
+}
+const mediaUrl = (base, rel) => safeRelative(rel) ? base+'media/'+rel.split('/').map(encodeURIComponent).join('/') : '';
+const extMime = (v) => /\.m3u8(?:$|[?#])/i.test(v) ? 'application/vnd.apple.mpegurl' : /\.webm(?:$|[?#])/i.test(v) ? 'video/webm' : '';
+function source(raw, base) {
+  if (typeof raw === 'string') raw={url:raw};
+  if (!raw || typeof raw!=='object') return null;
+  // Accept ordinary, authorized media URLs and local files. Do not resolve proprietary schemes or encrypted payloads.
+  const url=raw.file ? mediaUrl(base,raw.file) : safeHttps(first(raw.url,raw.play_url,raw.vod_url,raw.orginal_url));
+  if (!url) return null;
+  return {url, name:first(raw.name,raw.label,raw.title,'Reproducir'), language:first(raw.language,raw.audio_language_tag),mime:first(raw.mime,extMime(url))};
+}
+function artwork(v, base) { if (!v) return ''; return safeHttps(v) || (IMAGE_EXT.has(path.extname(v).toLowerCase()) ? mediaUrl(base,v) : ''); }
+function dedupeSources(s) { return [...new Map(s.filter(Boolean).map(x=>[x.url,x])).values()]; }
+function episodes(raw,base) {
+  const entries = arr(raw.episodes).length ? raw.episodes : arr(raw.vod_collection);
+  return entries.map((e,i)=>{
+    const ss=dedupeSources([...(arr(e.sources).map(v=>source(v,base))),source(e,base)]);
+    return {id:first(e.id,e.vod_id,'ep-'+(i+1)),title:first(e.title,e.name,'Episodio '+(i+1)),season:Number(e.season)||1,number:Number(e.number||e.episodeNum)||i+1,sources:ss};
+  }).filter(e=>e.sources.length);
+}
+export function normalize(raw,base) {
+  if (!raw || typeof raw!=='object') return null;
+  const title=first(raw.title,raw.vod_name,raw.name);
+  if (!title) return null;
+  const items=episodes(raw,base);
+  const externalId=first(raw.id,raw.videoId,raw.vod_id);
+  const kindText=first(raw.kind,raw.type,raw.moduleName,raw.videoType);
+  const series=/series|serie|tv|televisi/i.test(kindText)||items.length>1;
+  const sources=dedupeSources([...arr(raw.sources).map(v=>source(v,base)),source(raw,base),...(!series ? items.flatMap(e=>e.sources) : [])]);
+  return {id:externalId || hash(title+'|'+first(raw.year,raw.vod_year)), title, kind: series?'series':'movie',
+    year:first(raw.year,raw.vod_year), genre:first(raw.genre,raw.vod_tag,raw.tag,raw.category), description:first(raw.description,raw.vod_blurb,raw.simpleDesc,raw.videoDesc),
+    poster:artwork(first(raw.poster,raw.vod_pic,raw.coverUrl,raw.cover),base), backdrop:artwork(first(raw.backdrop,raw.banner),base),
+    rating:first(raw.rating,raw.vod_douban_score), featured:raw.featured===true, sources, episodes:series?items:[]};
+}
+// Recognize JSON exports of the Android data-model containers, as well as native web format.
+export function extractEntries(raw) {
+  if (Array.isArray(raw)) return raw.flatMap(extractEntries);
+  if (!raw || typeof raw!=='object') return [];
+  if (first(raw.title,raw.vod_name,raw.name) && (raw.sources||raw.file||raw.url||raw.vod_name||raw.coverUrl||raw.videoId||raw.kind||raw.play_url||raw.episodes)) return [raw];
+  return ['items','list','hotVideos','recommandVideos','recommendVideos','data','result','videos','movies','series','results'].flatMap(key=>extractEntries(raw[key]));
+}
+async function scan(root,dir=root,base,depth=0) {
+  if (depth>8) return [];
+  let entries; try { entries=await readdir(dir,{withFileTypes:true}); } catch(e) { if(e.code==='ENOENT') return []; throw e; }
+  const films=[];
+  for(const entry of entries.sort((a,b)=>a.name.localeCompare(b.name))) {
+    if(entry.name.startsWith('.')||entry.isSymbolicLink()) continue;
+    const p=path.join(dir,entry.name);
+    if(entry.isDirectory()) { films.push(...await scan(root,p,base,depth+1)); continue; }
+    if(!entry.isFile()||!['.mp4','.webm','.m4v','.ogv','.mov'].includes(path.extname(p).toLowerCase())) continue;
+    const rel=path.relative(root,p).split(path.sep).join('/');
+    const title=path.basename(p,path.extname(p)).replace(/[._]/g,' ').replace(/\s+/g,' ').trim();
+    films.push(normalize({id:'local-'+hash(rel),title,file:rel,kind:'movie'},base));
+  }
+  return films;
+}
+export async function loadCatalog({base,mediaRoot,catalogPath,originalUrl}) {
+  const warnings=[]; let raw=[];
+  try { raw=extractEntries(JSON.parse(await readFile(catalogPath,'utf8'))); }
+  catch(e) { if(e.code!=='ENOENT') warnings.push('No se pudo leer el catálogo configurado.'); }
+  if(originalUrl) {
+    try {
+      if(!safeHttps(originalUrl)) throw Error('HTTPS required');
+      const response=await fetch(originalUrl,{signal:AbortSignal.timeout(10000), headers:{accept:'application/json'},redirect:'error'});
+      if(!response.ok) throw Error('HTTP '+response.status);
+      const content=await response.text();
+      if(content.length>20_000_000) throw Error('too large');
+      const sourceEntries=extractEntries(JSON.parse(content));
+      if(!sourceEntries.length) warnings.push('El catálogo original no devolvió títulos reconocibles.');
+      raw.push(...sourceEntries);
+    } catch { warnings.push('No se pudo conectar al catálogo original configurado.'); }
+  }
+  const configured=raw.map(x=>normalize(x,base)).filter(Boolean);
+  const seen=new Set(configured.flatMap(i=>[...i.sources,...i.episodes.flatMap(e=>e.sources)].map(s=>s.url)));
+  let local=[];
+  try { local=(await scan(mediaRoot,mediaRoot,base)).filter(i=>!i.sources.some(s=>seen.has(s.url))); } catch { warnings.push('No se pudo explorar la carpeta multimedia.'); }
+  const items=[...new Map([...configured,...local].map(i=>[i.id,i])).values()];
+  return {items,warnings,source:originalUrl?'original-url':configured.length?'catalog-file':'local-media'};
+}

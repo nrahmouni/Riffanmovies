@@ -1,0 +1,24 @@
+name: riffanmovies
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${RIFFANMOVIES_PORT:-3086}:8080"
+    environment:
+      BASE_PATH: /riffanmovies/
+      PORT: "8080"
+      MEDIA_ROOT: /media
+      CATALOG_FILE: /config/catalog.json
+      ORIGINAL_CATALOG_URL: "${ORIGINAL_CATALOG_URL:-}"
+      RIFFANMOVIES_USER: "${RIFFANMOVIES_USER:-}"
+      RIFFANMOVIES_PASSWORD: "${RIFFANMOVIES_PASSWORD:-}"
+    volumes:
+      - "${RIFFANMOVIES_MEDIA_DIR:-./media}:/media:ro"
+      - "${RIFFANMOVIES_CONFIG_DIR:-./deploy}:/config:ro"
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
