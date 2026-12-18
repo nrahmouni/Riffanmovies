@@ -1,23 +1,89 @@
 <!doctype html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#090b0f"><title>RiffanMovies</title><link rel="stylesheet" href="./style.css"><script type="module" src="./app.js"></script></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070708">
+  <title>RiffanMovies</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
 <body>
-<header class="topbar">
-  <a class="brand" href="./" aria-label="RiffanMovies inicio"><span class="brand-mark">R</span><span>riffan<span class="brand-light">movies</span></span></a>
-  <nav aria-label="Navegación principal"><button class="nav active" data-view="home">Inicio</button><button class="nav" data-view="movie">Películas</button><button class="nav" data-view="series">Series</button><button class="nav" data-view="favorites">Mi lista</button></nav>
-  <div class="search-wrap"><label class="sr" for="search">Buscar</label><input id="search" type="search" placeholder="Buscar películas y series" autocomplete="off"></div>
-</header>
-<main>
-<section id="hero" class="hero" hidden><img id="hero-image" alt="" hidden><div class="hero-fade"></div><div class="hero-content"><p class="eyebrow">RiffanMovies</p><h1 id="hero-title"></h1><p id="hero-meta" class="meta"></p><p id="hero-description"></p><div class="actions"><button id="hero-play" class="primary">▶ Reproducir</button><button id="hero-info" class="secondary">Más información</button></div></div></section>
-<div class="content" id="content">
-  <p id="status" role="status" class="status">Cargando catálogo…</p>
-  <section id="continue-section" hidden><h2>Continuar viendo</h2><div class="rail" id="continue"></div></section>
-  <section id="catalog-section" hidden>
-    <div class="section-head"><h2 id="heading">Explorar</h2><label class="sr" for="genre">Género</label><select id="genre"><option value="">Todos los géneros</option></select></div>
-    <div id="catalog" class="catalog"></div><button id="more" class="secondary more" hidden>Cargar más</button>
-  </section>
-  <section id="empty" class="empty" hidden><div class="empty-icon" aria-hidden="true">▶</div><h1 id="empty-title"></h1><p id="empty-description"></p><button id="retry" class="secondary">Actualizar catálogo</button></section>
-</div>
-</main>
-<dialog id="detail"><div class="detail-body"><button class="close" id="close-detail" aria-label="Cerrar">×</button><div class="detail-layout"><img id="detail-poster" alt="" hidden><div><h2 id="detail-title"></h2><p id="detail-meta" class="meta"></p><p id="detail-description"></p><div id="season-controls" hidden><label for="season">Temporada</label><select id="season"></select></div><div id="episode-controls" hidden><label for="episode">Episodio</label><select id="episode"></select></div><div id="language-controls" hidden><label for="language">Idioma preferido</label><select id="language"><option value="ES">Español</option><option value="LAT">Latino</option><option value="EN">Inglés</option><option value="VOSE">VOSE</option></select></div><div id="source-controls" hidden><label for="source">Fuente</label><select id="source"></select></div><div class="actions"><button id="play" class="primary">▶ Reproducir</button><button id="favorite" class="secondary">+ Mi lista</button></div><p id="detail-status" role="status"></p></div></div><div id="player-wrap" hidden><video id="player" controls playsinline preload="metadata"></video><p id="player-error" role="alert"></p></div></div></dialog>
-</body></html>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="RiffanMovies, inicio"><span class="brand-mark" aria-hidden="true">R</span><span class="brand-word">riffan<span>movies</span></span></a>
+    <nav class="navigation" aria-label="Navegación principal">
+      <button class="nav active" data-view="home" aria-current="page"><span class="nav-icon icon-home" aria-hidden="true"></span><span>Inicio</span></button>
+      <button class="nav" data-view="movie"><span class="nav-icon icon-movie" aria-hidden="true"></span><span>Películas</span></button>
+      <button class="nav" data-view="series"><span class="nav-icon icon-series" aria-hidden="true"></span><span>Series</span></button>
+      <button class="nav" data-view="favorites"><span class="nav-icon icon-list" aria-hidden="true"></span><span>Mi lista</span></button>
+    </nav>
+    <div class="search-wrap"><span class="search-icon" aria-hidden="true"></span><label class="sr" for="search">Buscar películas y series</label><input id="search" type="search" placeholder="Buscar películas y series" autocomplete="off"></div>
+  </header>
+  <main>
+    <section id="hero" class="hero" aria-label="Títulos destacados" hidden>
+      <div class="hero-art"><img id="hero-image" alt="" fetchpriority="high" hidden></div>
+      <div class="hero-fade"></div>
+      <div class="hero-inner">
+        <div class="hero-content">
+          <p id="hero-collection" class="hero-collection"></p>
+          <h1 id="hero-title"></h1>
+          <p id="hero-meta" class="meta hero-meta"></p>
+          <p id="hero-description"></p>
+          <div class="actions hero-actions">
+            <button id="hero-play" class="primary"><span class="play-icon" aria-hidden="true"></span><span>Reproducir</span></button>
+            <button id="hero-info" class="secondary"><span class="info-icon" aria-hidden="true">i</span><span>Información</span></button>
+            <button id="hero-favorite" class="round-action" aria-label="Añadir a mi lista" title="Añadir a mi lista">+</button>
+          </div>
+        </div>
+        <div id="hero-controls" class="hero-controls" hidden>
+          <button id="hero-prev" class="arrow" aria-label="Destacado anterior">‹</button>
+          <div id="hero-dots" class="hero-dots" aria-label="Seleccionar título destacado"></div>
+          <button id="hero-next" class="arrow" aria-label="Siguiente destacado">›</button>
+        </div>
+      </div>
+    </section>
+    <div class="content" id="content">
+      <p id="status" role="status" class="status">Cargando catálogo…</p>
+      <div id="loading" class="loading" aria-hidden="true"><div class="skeleton skeleton-title"></div><div class="loading-posters"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></div>
+      <section id="continue-section" class="shelf" hidden><div class="section-head"><h2>Continuar viendo</h2><div class="rail-controls"><button class="arrow rail-back" data-rail="continue" aria-label="Ver anteriores">‹</button><button class="arrow rail-next" data-rail="continue" aria-label="Ver siguientes">›</button></div></div><div class="rail continue-rail" id="continue" tabindex="0" aria-label="Continuar viendo"></div></section>
+      <div id="home-shelves" hidden>
+        <section class="shelf" id="movie-shelf" hidden><div class="section-head"><h2>Películas recientes</h2><div class="section-actions"><button class="see-all" data-browse="movie">Ver todas <span aria-hidden="true">›</span></button><div class="rail-controls"><button class="arrow rail-back" data-rail="movies-rail" aria-label="Películas anteriores">‹</button><button class="arrow rail-next" data-rail="movies-rail" aria-label="Películas siguientes">›</button></div></div></div><div id="movies-rail" class="rail" tabindex="0" aria-label="Películas recientes"></div></section>
+        <section class="shelf" id="series-shelf" hidden><div class="section-head"><h2>Series</h2><div class="section-actions"><button class="see-all" data-browse="series">Ver todas <span aria-hidden="true">›</span></button><div class="rail-controls"><button class="arrow rail-back" data-rail="series-rail" aria-label="Series anteriores">‹</button><button class="arrow rail-next" data-rail="series-rail" aria-label="Series siguientes">›</button></div></div></div><div id="series-rail" class="rail" tabindex="0" aria-label="Series"></div></section>
+        <section class="shelf" id="rated-shelf" hidden><div class="section-head"><h2>Mejor valoradas</h2><div class="rail-controls"><button class="arrow rail-back" data-rail="rated-rail" aria-label="Ver títulos anteriores">‹</button><button class="arrow rail-next" data-rail="rated-rail" aria-label="Ver títulos siguientes">›</button></div></div><div id="rated-rail" class="rail" tabindex="0" aria-label="Mejor valoradas"></div></section>
+      </div>
+      <section id="catalog-section" hidden>
+        <div class="section-head catalog-head"><div class="catalog-label"><h2 id="heading">Explorar</h2><span id="result-count" class="subtitle"></span></div><div class="filters"><label class="sr" for="genre">Género</label><select id="genre"><option value="">Todos los géneros</option></select><label class="sr" for="sort">Ordenar</label><select id="sort"><option value="default">Recomendados</option><option value="recent">Más recientes</option><option value="rating">Mejor valorados</option><option value="title">Título A–Z</option></select></div></div>
+        <div id="catalog" class="catalog"></div><button id="more" class="secondary more" hidden>Cargar más</button>
+      </section>
+      <section id="empty" class="empty" hidden><div class="empty-icon" aria-hidden="true"><span class="play-icon"></span></div><h1 id="empty-title"></h1><p id="empty-description"></p><button id="retry" class="secondary">Actualizar catálogo</button></section>
+    </div>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="detail-body">
+      <button class="close" id="close-detail" aria-label="Cerrar ficha">×</button>
+      <div class="detail-hero"><img id="detail-backdrop" alt="" hidden><div class="detail-shade"></div></div>
+      <div class="detail-layout">
+        <img id="detail-poster" class="detail-poster" alt="" hidden>
+        <div class="detail-info">
+          <h2 id="detail-title"></h2>
+          <p id="detail-meta" class="meta"></p>
+          <p id="detail-description"></p>
+          <div class="detail-controls">
+            <div id="season-controls" hidden><label for="season">Temporada</label><select id="season"></select></div>
+            <div id="episode-controls" hidden><label for="episode">Episodio</label><select id="episode"></select></div>
+            <div id="language-controls" hidden><label for="language">Idioma preferido</label><select id="language"><option value="ES">Español</option><option value="LAT">Latino</option><option value="EN">Inglés</option><option value="VOSE">VOSE</option></select></div>
+            <div id="source-controls" hidden><label for="source">Fuente</label><select id="source"></select></div>
+          </div>
+          <div class="actions detail-actions"><button id="play" class="primary"><span class="play-icon" aria-hidden="true"></span><span>Reproducir</span></button><button id="favorite" class="secondary">+ Mi lista</button></div>
+          <p id="detail-status" role="status"></p>
+        </div>
+      </div>
+      <div id="player-wrap" class="player-panel" hidden>
+        <div class="player-head"><div><p id="player-title"></p><p id="player-subtitle" class="meta"></p></div><button id="player-retry" class="secondary" hidden>Reintentar</button></div>
+        <div class="video-frame"><video id="player" controls playsinline preload="metadata"></video><div id="player-loading" class="player-loading" hidden><span class="spinner" aria-hidden="true"></span><span>Conectando vídeo…</span></div></div>
+        <p id="player-error" role="alert"></p>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
