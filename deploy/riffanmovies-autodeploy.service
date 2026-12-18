@@ -1,0 +1,14 @@
+[Unit]
+Description=Actualizar RiffanMovies desde GitHub
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=/root
+Environment=GIT_TERMINAL_PROMPT=0
+WorkingDirectory=/root/Riffanmovies
+ExecStart=/usr/local/sbin/riffanmovies-autodeploy /root/Riffanmovies /var/lib/riffanmovies-autodeploy
+TimeoutStartSec=15min

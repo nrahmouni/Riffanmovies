@@ -1,0 +1,11 @@
+[Unit]
+Description=Comprobar actualizaciones de RiffanMovies cada minuto
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+Unit=riffanmovies-autodeploy.service
+
+[Install]
+WantedBy=timers.target

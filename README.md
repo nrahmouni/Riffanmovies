@@ -58,7 +58,22 @@ docker compose up -d --build
 curl -fsS http://127.0.0.1:3086/riffanmovies/healthz
 ```
 
-Si usas autodeploy, configura este repositorio como aplicación Compose separada y aplica su propio disparador de despliegue. El Docker Compose no configura GitHub ni los webhooks por sí mismo.
+### Despliegue automático (VPS con systemd)
+
+Instalación única como root en el VPS donde ya está desplegado el proyecto:
+
+```bash
+cd /root/Riffanmovies && git pull --ff-only origin main && bash deploy/install-autodeploy.sh
+```
+
+El temporizador consulta `origin/main` aproximadamente cada minuto tras finalizar la comprobación anterior. Solo reconstruye el servicio `web` cuando el commit pendiente no se ha desplegado correctamente. No hace force-push, reset, down ni prune; respeta los cambios locales, `.env`, los datos montados y las redes existentes de Traefik. Comprueba el healthcheck de Docker y, si el arranque falla, intenta recuperar la imagen anterior (si la referencia de imagen sigue siendo la misma). Un fallo se registra y se reintenta en el siguiente ciclo. El healthcheck no verifica la disponibilidad de los vídeos ni la respuesta del catálogo externo.
+
+```bash
+systemctl list-timers riffanmovies-autodeploy.timer
+journalctl -u riffanmovies-autodeploy.service -n 40 --no-pager
+```
+
+Para detener las futuras actualizaciones: `systemctl disable --now riffanmovies-autodeploy.timer`. La app sigue funcionando. Si cambias de ubicación del proyecto, adapta la unidad y el instalador. Si se actualizan los scripts de despliegue, vuelve a ejecutar el instalador para instalar la nueva versión. El acceso a GitHub debe funcionar sin interacción con las credenciales ya configuradas en el VPS; no se necesitan webhooks públicos ni guardar claves en el repositorio.
 
 ## Acceso
 
