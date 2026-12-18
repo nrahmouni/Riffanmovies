@@ -68,24 +68,55 @@
           <h2 id="detail-title"></h2>
           <p id="detail-meta" class="meta"></p>
           <p id="detail-description"></p>
-          <div class="detail-controls">
+          <div id="detail-controls-slot" class="detail-controls-slot"><div id="playback-options" class="detail-controls">
             <div id="season-controls" hidden><label for="season">Temporada</label><select id="season"></select></div>
             <div id="episode-controls" hidden><label for="episode">Episodio</label><select id="episode"></select></div>
             <div id="language-controls" hidden><label for="language">Idioma preferido</label><select id="language"><option value="ES">Español</option><option value="LAT">Latino</option><option value="EN">Inglés</option><option value="VOSE">VOSE</option></select></div>
             <div id="source-controls" hidden><label for="source">Fuente</label><select id="source"></select></div>
-          </div>
+          </div></div>
           <div class="actions detail-actions"><button id="play" class="primary"><span class="play-icon" aria-hidden="true"></span><span>Reproducir</span></button><button id="favorite" class="secondary">+ Mi lista</button></div>
           <p id="detail-status" role="status"></p>
         </div>
       </div>
-      <div id="player-wrap" class="player-panel" hidden>
-        <div class="player-head"><div><p id="player-title"></p><p id="player-subtitle" class="meta"></p></div><button id="player-retry" class="secondary" hidden>Reintentar</button></div>
-        <div class="video-frame"><video id="player" controls playsinline preload="metadata"></video><div id="player-loading" class="player-loading" hidden><span class="spinner" aria-hidden="true"></span><span>Conectando vídeo…</span></div></div>
-        <p id="player-error" role="alert"></p>
-      </div>
       <section id="related-section" class="shelf related-section" hidden>
         <div class="section-head"><h2>También te puede gustar</h2><div class="rail-controls"><button class="arrow rail-back" data-rail="related-rail" aria-label="Ver anteriores">‹</button><button class="arrow rail-next" data-rail="related-rail" aria-label="Ver siguientes">›</button></div></div>
         <div id="related-rail" class="rail" tabindex="0" aria-label="Títulos similares"></div>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="watch" class="watch-dialog" aria-labelledby="player-title">
+    <div class="watch-shell">
+      <div class="watch-top">
+        <header class="watch-header">
+          <button id="watch-back" class="watch-back" aria-label="Volver a la ficha"><span class="watch-back-icon" aria-hidden="true">‹</span><span class="watch-back-text">Volver</span></button>
+          <div class="watch-heading"><h2 id="player-title"></h2><p id="player-subtitle" class="meta"></p></div>
+          <a class="watch-brand" href="./" aria-label="RiffanMovies, inicio">riffan<span>movies</span></a>
+        </header>
+        <div id="watch-stage" class="watch-stage">
+          <video id="player" controls playsinline preload="metadata"></video>
+          <div id="player-loading" class="player-loading" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="player-loading-text">Conectando vídeo…</span></div>
+          <div id="player-failure" class="player-failure" hidden><p id="player-error" role="alert"></p><button id="player-retry" class="primary">Reintentar</button></div>
+          <button id="watch-center-play" class="watch-center-play" aria-label="Reproducir vídeo" hidden><span class="play-icon" aria-hidden="true"></span></button>
+          <div id="watch-controls" class="watch-controls">
+            <div class="watch-timeline"><label for="watch-seek" class="sr">Posición de reproducción</label><input id="watch-seek" type="range" min="0" max="1" value="0" step="0.25" disabled><div class="watch-times"><span id="watch-elapsed">0:00</span><span id="watch-duration">--:--</span></div></div>
+            <div class="watch-buttons">
+              <div class="watch-buttons-group">
+                <button id="watch-toggle" class="watch-icon-button watch-toggle" aria-label="Reproducir" aria-pressed="false" disabled><span class="watch-play-glyph" aria-hidden="true"></span></button>
+                <button id="watch-rewind" class="watch-icon-button watch-skip" aria-label="Retroceder 10 segundos" disabled>−10</button>
+                <button id="watch-forward" class="watch-icon-button watch-skip" aria-label="Avanzar 10 segundos" disabled>+10</button>
+              </div>
+              <div class="watch-buttons-group">
+                <button id="watch-mute" class="watch-icon-button watch-mute" aria-label="Silenciar" aria-pressed="false"><span class="watch-volume-glyph" aria-hidden="true"></span></button>
+                <label for="watch-volume" class="sr">Volumen</label><input id="watch-volume" class="watch-volume" type="range" aria-label="Volumen" min="0" max="1" value="1" step="0.05">
+                <button id="watch-fullscreen" class="watch-icon-button" aria-label="Pantalla completa"><span class="watch-fullscreen-glyph" aria-hidden="true"></span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section id="watch-options" class="watch-options" aria-label="Opciones de reproducción">
+        <div id="watch-options-slot"></div>
+        <div id="watch-episodes" class="watch-episodes" hidden><button id="watch-prev" class="secondary">‹ Anterior</button><button id="watch-next" class="primary">Siguiente episodio <span aria-hidden="true">›</span></button></div>
       </section>
     </div>
   </dialog>

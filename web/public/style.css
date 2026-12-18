@@ -334,3 +334,84 @@ dialog{background:#15151b;border-radius:18px}
   .related-section .rail .card.landscape{width:155px;flex-basis:155px}
 }
 @media(max-width:360px){:root{--gutter:10px;--wide-card:155px}.hero{height:390px}.hero-inner{padding-left:12px;padding-right:12px}.hero-actions .secondary .info-icon{display:none}.hero-actions .primary,.hero-actions .secondary{padding-left:7px;padding-right:7px}.brand-word{font-size:1.15rem}}
+
+/* Dedicated cinema player: never embedded below the information dialog. */
+.detail-controls-slot{display:contents}
+.watch-dialog{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#08080b;color:#f7f5f2;overflow:auto;overscroll-behavior:contain}
+.watch-dialog::backdrop{background:#000;backdrop-filter:none}
+.watch-shell{min-height:100%;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.watch-top{position:sticky;top:0;z-index:5;background:#08080b;box-shadow:0 12px 36px #0005}
+.watch-header{height:74px;padding:0 clamp(16px,4vw,60px);display:flex;align-items:center;gap:24px;border-bottom:1px solid #ffffff0f;background:#0d0d11}
+.watch-heading{min-width:0;flex:1}
+#player-title{font-size:clamp(1.05rem,2vw,1.42rem);font-weight:770;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.03em}
+#player-subtitle{font-size:.83rem;color:#aeabb4;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch-back{display:flex;align-items:center;gap:8px;flex-shrink:0;background:#19191f;border:1px solid #ffffff18;border-radius:8px;padding:7px 12px;font-size:.85rem;font-weight:650;min-height:42px}
+.watch-back-icon{font:400 27px/1 system-ui;margin-top:-3px}
+.watch-brand{font-size:1.25rem;font-weight:800;letter-spacing:-.055em;white-space:nowrap}.watch-brand span{color:var(--accent)}
+.watch-stage{position:relative;display:grid;place-items:center;isolation:isolate;width:100%;height:min(71dvh,56.25vw);min-height:180px;background:#000;overflow:hidden}
+.watch-stage video{position:absolute;inset:0;display:block;width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:contain;background:#000}
+.watch-stage .player-loading{inset:0;background:#08080bc9;z-index:2;pointer-events:none;gap:12px}
+.watch-stage .spinner{height:36px;width:36px}
+.player-failure{position:absolute;z-index:4;inset:0;padding:15px 20px 70px;background:#08080be8;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px}
+#player-error{margin:0;color:#e4e0de;max-width:480px}
+.player-failure .primary{min-height:38px;padding:8px 17px}
+.watch-center-play{position:absolute;z-index:3;top:50%;left:50%;transform:translate(-50%,-50%);border:1px solid #ffffff40;background:#14141bd9;width:70px;height:70px;display:grid;place-items:center;border-radius:50%;box-shadow:0 6px 30px #0007;color:#fff;padding:0}
+.watch-center-play .play-icon{border-left-width:18px;border-top-width:11px;border-bottom-width:11px;margin-left:4px}
+.watch-center-play:hover{background:#eebd72;color:#111}
+.watch-controls{position:absolute;z-index:5;left:0;right:0;bottom:0;padding:30px clamp(18px,4vw,60px) 15px;background:linear-gradient(transparent,#000a 38%,#000e 100%);opacity:1;transition:opacity .22s}
+.watch-stage.controls-hidden .watch-controls{opacity:0;pointer-events:none}
+.watch-stage.controls-hidden .watch-center-play{opacity:0;pointer-events:none}
+.watch-timeline{display:flex;flex-direction:column;gap:5px}
+.watch-timeline input,.watch-volume{padding:0;border:0;background:none;cursor:pointer;accent-color:var(--accent);height:22px;border-radius:0;max-width:none}
+.watch-timeline input{width:100%;margin:0}
+.watch-timeline input:disabled{opacity:.5}
+.watch-times{display:flex;justify-content:space-between;font-size:.77rem;line-height:1;color:#e5e2e1;font-variant-numeric:tabular-nums}
+.watch-buttons,.watch-buttons-group{display:flex;align-items:center;gap:12px}
+.watch-buttons{justify-content:space-between;margin-top:6px}
+.watch-icon-button{border:0;background:transparent;display:grid;place-items:center;width:44px;height:44px;min-width:0;padding:0;border-radius:8px;font-size:1rem;font-weight:690;color:#fff;line-height:1}
+.watch-icon-button:hover:not(:disabled),.watch-icon-button:focus-visible{background:#ffffff19;color:var(--accent)}
+.watch-play-glyph{display:block;width:0;height:0;border-left:15px solid currentColor;border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:3px}
+.watch-toggle[aria-pressed=true] .watch-play-glyph{width:15px;height:18px;border:0;border-left:5px solid currentColor;border-right:5px solid currentColor;margin-left:0}
+.watch-toggle{background:#ffffff15;border-radius:50%}
+.watch-skip{font-variant-numeric:tabular-nums;font-size:.94rem}
+.watch-volume{width:72px;margin:0}
+.watch-volume-glyph{position:relative;width:24px;height:18px;display:block}
+.watch-volume-glyph::before{content:"";position:absolute;top:3px;left:0;width:12px;height:12px;background:currentColor;clip-path:polygon(0 25%,35% 25%,100% 0,100% 100%,35% 75%,0 75%)}
+.watch-volume-glyph::after{content:"";position:absolute;right:2px;top:2px;width:11px;height:14px;border:2px solid currentColor;border-left:0;border-top-color:transparent;border-bottom-color:transparent;border-radius:50%}
+.watch-mute[aria-pressed=true] .watch-volume-glyph::after{border:0;width:12px;height:2px;background:currentColor;transform:rotate(-45deg);top:8px;border-radius:0}
+.watch-fullscreen-glyph{width:19px;height:19px;display:block;background:linear-gradient(currentColor,currentColor) left top/7px 2px no-repeat,linear-gradient(currentColor,currentColor) left top/2px 7px no-repeat,linear-gradient(currentColor,currentColor) right top/7px 2px no-repeat,linear-gradient(currentColor,currentColor) right top/2px 7px no-repeat,linear-gradient(currentColor,currentColor) left bottom/7px 2px no-repeat,linear-gradient(currentColor,currentColor) left bottom/2px 7px no-repeat,linear-gradient(currentColor,currentColor) right bottom/7px 2px no-repeat,linear-gradient(currentColor,currentColor) right bottom/2px 7px no-repeat}
+.watch-options{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:19px clamp(16px,4vw,60px);background:#101015;border-top:1px solid #ffffff10}
+#watch-options-slot{flex:1;min-width:0}
+.watch-options .detail-controls{display:flex;flex-wrap:wrap;gap:12px;margin:0}
+.watch-options .detail-controls>div{flex:1;min-width:130px;max-width:260px}
+.watch-options .detail-controls select{background:#1b1b23;min-height:42px}
+.watch-episodes{display:flex;gap:8px;align-items:center}
+.watch-episodes button{min-height:42px;white-space:nowrap;padding:9px 13px;font-size:.84rem}
+.watch-stage:fullscreen{height:100%;width:100%;min-height:0}
+.watch-stage:fullscreen .watch-controls{padding-bottom:max(20px,env(safe-area-inset-bottom))}
+@media(max-width:700px){
+  .watch-header{height:calc(58px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 13px 0;gap:12px}
+  .watch-back{width:42px;height:42px;justify-content:center;padding:0;border-radius:9px}.watch-back-text{display:none}
+  .watch-brand{display:none}
+  #player-title{font-size:1.03rem}#player-subtitle{font-size:.75rem}
+  .watch-stage{aspect-ratio:16/9;height:auto;min-height:0}
+  .watch-stage:fullscreen{aspect-ratio:auto;height:100%}
+  .watch-controls{padding:22px 10px 6px}
+  .watch-timeline{gap:1px}.watch-timeline input{height:20px}.watch-times{font-size:.69rem}
+  .watch-buttons{margin-top:3px}.watch-buttons-group{gap:3px}.watch-icon-button{width:39px;height:39px}
+  .watch-volume{display:none}
+  .watch-center-play{width:54px;height:54px;top:44%}
+  .watch-options{display:block;padding:18px 14px 22px}
+  .watch-options .detail-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 10px}
+  .watch-options .detail-controls>div{min-width:0;max-width:none}
+  .watch-episodes{justify-content:space-between;margin-top:16px}
+  .watch-episodes button{flex:1}
+  .watch-stage .player-loading{gap:8px;font-size:.81rem;padding-bottom:38px}.watch-stage .spinner{height:28px;width:28px}
+  .player-failure{padding:10px 12px 61px;gap:7px}.player-failure #player-error{font-size:.74rem;line-height:1.3}
+}
+@media(orientation:landscape) and (max-height:500px){
+  .watch-header{height:47px;padding:0 14px}
+  .watch-stage{height:calc(100dvh - 47px);aspect-ratio:auto;min-height:0}
+  .watch-top{position:relative}
+  .watch-stage:fullscreen{height:100%}
+}
