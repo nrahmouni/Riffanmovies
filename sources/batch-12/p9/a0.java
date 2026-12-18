@@ -1,0 +1,53 @@
+package p9;
+
+import android.graphics.drawable.Drawable;
+import android.text.SpannableString;
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
+import androidx.databinding.ObservableField;
+import com.mgs.carparking.netbean.RecommandVideosEntity;
+import com.mgs.carparking.ui.homecontent.recommend.HomeRecommendMultipleListViewModel;
+import io.bidmachine.rendering.R;
+import okhttp3.HttpUrl;
+
+/* JADX INFO: compiled from: ItemHomeRecommendMultipleListItemMultipleViewModel.java */
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes2.dex */
+public class a0 extends mj.c<HomeRecommendMultipleListViewModel> {
+    public RecommandVideosEntity b;
+    public int c;
+    public Drawable d;
+    public ObservableField<SpannableString> e;
+    public ObservableField<String> f;
+    public oj.b g;
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public /* synthetic */ void b() {
+        this.b.setModule_id(this.c);
+        ((HomeRecommendMultipleListViewModel) ((mj.c) this).a).o.setValue(this.b);
+    }
+
+    public a0(@NonNull HomeRecommendMultipleListViewModel homeRecommendMultipleListViewModel, RecommandVideosEntity recommandVideosEntity, int i) {
+        super(homeRecommendMultipleListViewModel);
+        this.e = new ObservableField<>();
+        this.f = new ObservableField<>();
+        this.g = new oj.b(new z(this));
+        this.b = recommandVideosEntity;
+        this.c = i;
+        if (recommandVideosEntity.getType_pid() == 1) {
+            if (!ak.o.b(recommandVideosEntity.getVod_douban_score())) {
+                this.e.set(da.e.m(recommandVideosEntity.getVod_douban_score()));
+            }
+        } else if (recommandVideosEntity.getType_pid() != 2 && recommandVideosEntity.getType_pid() != 4) {
+            this.f.set(recommandVideosEntity.getCollection_new_title() + HttpUrl.FRAGMENT_ENCODE_SET);
+        } else if (recommandVideosEntity.getVod_isend() == 1) {
+            this.f.set(recommandVideosEntity.getVod_total() + ak.r.a().getResources().getString(R.string.text_colections));
+        } else {
+            this.f.set(ak.r.a().getResources().getString(R.string.text_up_colections, recommandVideosEntity.getVod_serial()));
+        }
+        if (recommandVideosEntity.getIcon_type() == 1) {
+            this.d = ContextCompat.getDrawable(homeRecommendMultipleListViewModel.getApplication(), R.drawable.ic_video_hot_play);
+        } else if (recommandVideosEntity.getIcon_type() == 2) {
+            this.d = ContextCompat.getDrawable(homeRecommendMultipleListViewModel.getApplication(), R.drawable.ic_video_high_score);
+        }
+    }
+}

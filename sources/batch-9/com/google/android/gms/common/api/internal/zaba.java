@@ -1,0 +1,20 @@
+package com.google.android.gms.common.api.internal;
+
+import androidx.annotation.NonNull;
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.api.GoogleApiClient;
+import com.google.android.gms.common.api.Status;
+
+/* JADX INFO: compiled from: com.google.android.gms:play-services-base@@18.0.1 */
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes2.dex */
+final class zaba implements GoogleApiClient.OnConnectionFailedListener {
+    public final /* synthetic */ StatusPendingResult zaa;
+
+    public zaba(zabe zabeVar, StatusPendingResult statusPendingResult) {
+        this.zaa = statusPendingResult;
+    }
+
+    public final void onConnectionFailed(@NonNull ConnectionResult connectionResult) {
+        this.zaa.setResult(new Status(8));
+    }
+}

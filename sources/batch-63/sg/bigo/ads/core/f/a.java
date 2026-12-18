@@ -1,0 +1,134 @@
+package sg.bigo.ads.core.f;
+
+import androidx.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+import org.w3c.dom.CDATASection;
+import org.w3c.dom.NamedNodeMap;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import sg.bigo.ads.common.utils.q;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes8.dex */
+public final class a {
+    /* JADX WARN: Code duplicated, block: B:17:0x0034 */
+    /* JADX WARN: Code duplicated, block: B:18:0x0036 */
+    /* JADX WARN: Code duplicated, block: B:23:0x004f */
+    public static String a(Node node) {
+        String nodeValue;
+        if (node != null && node.hasChildNodes()) {
+            NodeList childNodes = node.getChildNodes();
+            int iMin = Math.min(childNodes.getLength(), 5);
+            if (iMin <= 0) {
+                if (node != null) {
+                    return null;
+                }
+                return null;
+            }
+            for (int i = 0; i < iMin; i++) {
+                Node nodeItem = childNodes.item(i);
+                if ((nodeItem instanceof CDATASection) && nodeItem.getNodeValue() != null) {
+                    nodeValue = nodeItem.getNodeValue();
+                }
+            }
+            if (node != null) {
+                return null;
+            }
+            return null;
+        }
+        if (node != null || node.getFirstChild() == null || node.getFirstChild().getNodeValue() == null) {
+            return null;
+        }
+        nodeValue = node.getFirstChild().getNodeValue();
+        return nodeValue.trim();
+    }
+
+    public static Node a(Node node, String str) {
+        return a(node, str, null, null);
+    }
+
+    public static Node a(Node node, String str, String str2, List<String> list) {
+        List<Node> listB;
+        if (node == null || str == null || (listB = b(node, str, str2, list)) == null || listB.isEmpty()) {
+            return null;
+        }
+        return listB.get(0);
+    }
+
+    private static boolean a(Node node, String str, List<String> list) {
+        Node namedItem;
+        if (str == null || list == null) {
+            return true;
+        }
+        NamedNodeMap attributes = node.getAttributes();
+        return (attributes == null || (namedItem = attributes.getNamedItem(str)) == null || !list.contains(namedItem.getNodeValue())) ? false : true;
+    }
+
+    public static String b(Node node) {
+        if (node != null && node.hasChildNodes()) {
+            NodeList childNodes = node.getChildNodes();
+            for (int i = 0; i < childNodes.getLength(); i++) {
+                Node nodeItem = childNodes.item(i);
+                if (nodeItem != null && !q.b(nodeItem.getNodeValue())) {
+                    return nodeItem.getNodeValue();
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    public static String b(Node node, String str) {
+        Node nodeA = a(node, str, null, null);
+        if (nodeA == null) {
+            return null;
+        }
+        String strB = b(nodeA);
+        if (q.a(strB)) {
+            return null;
+        }
+        return strB;
+    }
+
+    public static List<Node> b(Node node, String str, String str2, List<String> list) {
+        if (node == null || str == null) {
+            return null;
+        }
+        ArrayList arrayList = new ArrayList();
+        NodeList childNodes = node.getChildNodes();
+        for (int i = 0; i < childNodes.getLength(); i++) {
+            Node nodeItem = childNodes.item(i);
+            if (nodeItem.getNodeName().equals(str) && a(nodeItem, str2, list)) {
+                arrayList.add(nodeItem);
+            }
+        }
+        return arrayList;
+    }
+
+    public static List<Node> c(Node node, String str) {
+        return b(node, str, null, null);
+    }
+
+    public static Integer d(Node node, String str) {
+        if (node == null) {
+            return -1;
+        }
+        String strE = e(node, str);
+        if (q.a(strE)) {
+            return -1;
+        }
+        try {
+            return Integer.valueOf(Integer.parseInt(strE));
+        } catch (NumberFormatException unused) {
+            return -1;
+        }
+    }
+
+    public static String e(Node node, String str) {
+        Node namedItem;
+        if (node == null || str == null || (namedItem = node.getAttributes().getNamedItem(str)) == null) {
+            return null;
+        }
+        return namedItem.getNodeValue();
+    }
+}

@@ -1,0 +1,62 @@
+package yd;
+
+import androidx.annotation.Nullable;
+import io.bidmachine.media3.common.util.Assertions;
+import io.bidmachine.media3.common.util.Util;
+import io.bidmachine.media3.exoplayer.source.MediaSource;
+
+/* JADX INFO: compiled from: MediaPeriodInfo.java */
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes6.dex */
+public final class r1 {
+    public final long durationUs;
+    public final long endPositionUs;
+    public final MediaSource.MediaPeriodId id;
+    public final boolean isFinal;
+    public final boolean isFollowedByTransitionToSameStream;
+    public final boolean isLastInTimelinePeriod;
+    public final boolean isLastInTimelineWindow;
+    public final long requestedContentPositionUs;
+    public final long startPositionUs;
+
+    public r1(MediaSource.MediaPeriodId mediaPeriodId, long j, long j2, long j3, long j4, boolean z, boolean z2, boolean z3, boolean z6) {
+        boolean z7 = false;
+        Assertions.checkArgument(!z6 || z2);
+        Assertions.checkArgument(!z3 || z2);
+        if (!z || (!z2 && !z3 && !z6)) {
+            z7 = true;
+        }
+        Assertions.checkArgument(z7);
+        this.id = mediaPeriodId;
+        this.startPositionUs = j;
+        this.requestedContentPositionUs = j2;
+        this.endPositionUs = j3;
+        this.durationUs = j4;
+        this.isFollowedByTransitionToSameStream = z;
+        this.isLastInTimelinePeriod = z2;
+        this.isLastInTimelineWindow = z3;
+        this.isFinal = z6;
+    }
+
+    public boolean equals(@Nullable Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null || r1.class != obj.getClass()) {
+            return false;
+        }
+        r1 r1Var = (r1) obj;
+        return this.startPositionUs == r1Var.startPositionUs && this.requestedContentPositionUs == r1Var.requestedContentPositionUs && this.endPositionUs == r1Var.endPositionUs && this.durationUs == r1Var.durationUs && this.isFollowedByTransitionToSameStream == r1Var.isFollowedByTransitionToSameStream && this.isLastInTimelinePeriod == r1Var.isLastInTimelinePeriod && this.isLastInTimelineWindow == r1Var.isLastInTimelineWindow && this.isFinal == r1Var.isFinal && Util.areEqual(this.id, r1Var.id);
+    }
+
+    public r1 copyWithRequestedContentPositionUs(long j) {
+        return j == this.requestedContentPositionUs ? this : new r1(this.id, this.startPositionUs, j, this.endPositionUs, this.durationUs, this.isFollowedByTransitionToSameStream, this.isLastInTimelinePeriod, this.isLastInTimelineWindow, this.isFinal);
+    }
+
+    public r1 copyWithStartPositionUs(long j) {
+        return j == this.startPositionUs ? this : new r1(this.id, j, this.requestedContentPositionUs, this.endPositionUs, this.durationUs, this.isFollowedByTransitionToSameStream, this.isLastInTimelinePeriod, this.isLastInTimelineWindow, this.isFinal);
+    }
+
+    public int hashCode() {
+        return ((((((((((((((((527 + this.id.hashCode()) * 31) + ((int) this.startPositionUs)) * 31) + ((int) this.requestedContentPositionUs)) * 31) + ((int) this.endPositionUs)) * 31) + ((int) this.durationUs)) * 31) + (this.isFollowedByTransitionToSameStream ? 1 : 0)) * 31) + (this.isLastInTimelinePeriod ? 1 : 0)) * 31) + (this.isLastInTimelineWindow ? 1 : 0)) * 31) + (this.isFinal ? 1 : 0);
+    }
+}

@@ -1,0 +1,20 @@
+package b;
+
+import android.view.View;
+import com.yk.e.activity.BaseVideoActivity;
+import com.yk.e.activity.RewardVideoActivity;
+
+/* JADX INFO: compiled from: BaseVideoActivity.java */
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes4.dex */
+public final class c implements View.OnClickListener {
+    public final /* synthetic */ BaseVideoActivity a;
+
+    public c(RewardVideoActivity rewardVideoActivity) {
+        this.a = rewardVideoActivity;
+    }
+
+    @Override // android.view.View.OnClickListener
+    public final void onClick(View view) {
+        this.a.closeAd();
+    }
+}

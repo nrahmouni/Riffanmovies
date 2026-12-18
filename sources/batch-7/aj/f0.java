@@ -1,0 +1,8 @@
+package aj;
+
+import com.applovin.mediation.ads.MaxInterstitialAd;
+
+/* JADX INFO: compiled from: OktMaxInterstitial.java */
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes2.dex */
+public final class f0 extends MaxInterstitialAd {
+}

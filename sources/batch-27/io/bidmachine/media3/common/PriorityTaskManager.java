@@ -1,0 +1,61 @@
+package io.bidmachine.media3.common;
+
+import io.bidmachine.media3.common.util.UnstableApi;
+import io.bidmachine.media3.common.util.Util;
+import io.bidmachine.media3.exoplayer.drm.ExoMediaDrm;
+import java.io.IOException;
+import java.util.Collections;
+import java.util.PriorityQueue;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes4.dex */
+@UnstableApi
+public final class PriorityTaskManager {
+    private final Object lock = new Object();
+    private final PriorityQueue<Integer> queue = new PriorityQueue<>(10, Collections.reverseOrder());
+    private int highestPriority = ExoMediaDrm.KeyRequest.REQUEST_TYPE_UNKNOWN;
+
+    public static class PriorityTooLowException extends IOException {
+        public PriorityTooLowException(int i, int i2) {
+            super("Priority too low [priority=" + i + ", highest=" + i2 + "]");
+        }
+    }
+
+    public void add(int i) {
+        synchronized (this.lock) {
+            this.queue.add(Integer.valueOf(i));
+            this.highestPriority = Math.max(this.highestPriority, i);
+        }
+    }
+
+    public void proceed(int i) throws InterruptedException {
+        synchronized (this.lock) {
+            while (this.highestPriority != i) {
+                this.lock.wait();
+            }
+        }
+    }
+
+    public boolean proceedNonBlocking(int i) {
+        boolean z;
+        synchronized (this.lock) {
+            z = this.highestPriority == i;
+        }
+        return z;
+    }
+
+    public void proceedOrThrow(int i) throws PriorityTooLowException {
+        synchronized (this.lock) {
+            if (this.highestPriority != i) {
+                throw new PriorityTooLowException(i, this.highestPriority);
+            }
+        }
+    }
+
+    public void remove(int i) {
+        synchronized (this.lock) {
+            this.queue.remove(Integer.valueOf(i));
+            this.highestPriority = this.queue.isEmpty() ? ExoMediaDrm.KeyRequest.REQUEST_TYPE_UNKNOWN : ((Integer) Util.castNonNull(this.queue.peek())).intValue();
+            this.lock.notifyAll();
+        }
+    }
+}

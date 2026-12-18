@@ -1,0 +1,65 @@
+package com.google.android.material.datepicker;
+
+import android.os.Parcel;
+import android.os.Parcelable;
+import androidx.annotation.NonNull;
+import java.util.Arrays;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes6.dex */
+public class DateValidatorPointBackward implements CalendarConstraints.DateValidator {
+    public static final Parcelable.Creator<DateValidatorPointBackward> CREATOR = new Parcelable.Creator<DateValidatorPointBackward>() { // from class: com.google.android.material.datepicker.DateValidatorPointBackward.1
+        /* JADX WARN: Can't rename method to resolve collision */
+        @Override // android.os.Parcelable.Creator
+        @NonNull
+        public DateValidatorPointBackward createFromParcel(@NonNull Parcel parcel) {
+            return new DateValidatorPointBackward(parcel.readLong());
+        }
+
+        /* JADX WARN: Can't rename method to resolve collision */
+        @Override // android.os.Parcelable.Creator
+        @NonNull
+        public DateValidatorPointBackward[] newArray(int i) {
+            return new DateValidatorPointBackward[i];
+        }
+    };
+    private final long point;
+
+    @Override // android.os.Parcelable
+    public int describeContents() {
+        return 0;
+    }
+
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        return (obj instanceof DateValidatorPointBackward) && this.point == ((DateValidatorPointBackward) obj).point;
+    }
+
+    public int hashCode() {
+        return Arrays.hashCode(new Object[]{Long.valueOf(this.point)});
+    }
+
+    private DateValidatorPointBackward(long j) {
+        this.point = j;
+    }
+
+    @NonNull
+    public static DateValidatorPointBackward before(long j) {
+        return new DateValidatorPointBackward(j);
+    }
+
+    public boolean isValid(long j) {
+        return j <= this.point;
+    }
+
+    @Override // android.os.Parcelable
+    public void writeToParcel(@NonNull Parcel parcel, int i) {
+        parcel.writeLong(this.point);
+    }
+
+    @NonNull
+    public static DateValidatorPointBackward now() {
+        return before(UtcDates.getTodayCalendar().getTimeInMillis());
+    }
+}

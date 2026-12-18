@@ -1,0 +1,45 @@
+package io.bidmachine.media3.common.util;
+
+import android.os.Looper;
+import androidx.annotation.Nullable;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes3.dex */
+@UnstableApi
+public interface HandlerWrapper {
+
+    public interface Message {
+        HandlerWrapper getTarget();
+
+        void sendToTarget();
+    }
+
+    Looper getLooper();
+
+    boolean hasMessages(int i);
+
+    Message obtainMessage(int i);
+
+    Message obtainMessage(int i, int i2, int i3);
+
+    Message obtainMessage(int i, int i2, int i3, @Nullable Object obj);
+
+    Message obtainMessage(int i, @Nullable Object obj);
+
+    boolean post(Runnable runnable);
+
+    boolean postAtFrontOfQueue(Runnable runnable);
+
+    boolean postDelayed(Runnable runnable, long j);
+
+    void removeCallbacksAndMessages(@Nullable Object obj);
+
+    void removeMessages(int i);
+
+    boolean sendEmptyMessage(int i);
+
+    boolean sendEmptyMessageAtTime(int i, long j);
+
+    boolean sendEmptyMessageDelayed(int i, int i2);
+
+    boolean sendMessageAtFrontOfQueue(Message message);
+}

@@ -1,0 +1,10 @@
+package sg.bigo.ads.api.a;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes6.dex */
+public interface f {
+    int a();
+
+    int b();
+
+    String c();
+}

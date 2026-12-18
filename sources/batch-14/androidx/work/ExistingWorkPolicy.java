@@ -1,0 +1,9 @@
+package androidx.work;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes3.dex */
+public enum ExistingWorkPolicy {
+    REPLACE,
+    KEEP,
+    APPEND,
+    APPEND_OR_REPLACE
+}

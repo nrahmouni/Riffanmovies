@@ -1,0 +1,27 @@
+package com.bumptech.glide.manager;
+
+import android.app.Activity;
+import android.content.ComponentCallbacks2;
+import android.content.res.Configuration;
+import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes8.dex */
+@RequiresApi(26)
+final class FirstFrameAndAfterTrimMemoryWaiter implements FrameWaiter, ComponentCallbacks2 {
+    @Override // android.content.ComponentCallbacks
+    public void onConfigurationChanged(@NonNull Configuration configuration) {
+    }
+
+    @Override // android.content.ComponentCallbacks2
+    public void onTrimMemory(int i) {
+    }
+
+    public void registerSelf(Activity activity) {
+    }
+
+    @Override // android.content.ComponentCallbacks
+    public void onLowMemory() {
+        onTrimMemory(20);
+    }
+}

@@ -1,0 +1,39 @@
+package androidx.core.app;
+
+import android.app.Service;
+import androidx.annotation.DoNotInline;
+import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
+import androidx.annotation.RestrictTo;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes3.dex */
+public final class ServiceCompat {
+    public static final int START_STICKY = 1;
+    public static final int STOP_FOREGROUND_DETACH = 2;
+    public static final int STOP_FOREGROUND_REMOVE = 1;
+
+    @Retention(RetentionPolicy.SOURCE)
+    @RestrictTo({RestrictTo.Scope.LIBRARY_GROUP_PREFIX})
+    public @interface StopForegroundFlags {
+    }
+
+    @RequiresApi(24)
+    public static class Api24Impl {
+        private Api24Impl() {
+        }
+
+        @DoNotInline
+        public static void stopForeground(Service service, int i) {
+            service.stopForeground(i);
+        }
+    }
+
+    private ServiceCompat() {
+    }
+
+    public static void stopForeground(@NonNull Service service, int i) {
+        Api24Impl.stopForeground(service, i);
+    }
+}

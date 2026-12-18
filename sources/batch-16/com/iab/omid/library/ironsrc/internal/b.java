@@ -1,0 +1,37 @@
+package com.iab.omid.library.ironsrc.internal;
+
+import android.annotation.SuppressLint;
+import android.view.View;
+import java.util.Iterator;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes3.dex */
+public class b extends d {
+
+    @SuppressLint({"StaticFieldLeak"})
+    private static b d = new b();
+
+    private b() {
+    }
+
+    public static b g() {
+        return d;
+    }
+
+    public void b(boolean z) {
+        Iterator<com.iab.omid.library.ironsrc.adsession.a> it = c.c().b().iterator();
+        while (it.hasNext()) {
+            it.next().getAdSessionStatePublisher().a(z);
+        }
+    }
+
+    public boolean d() {
+        Iterator<com.iab.omid.library.ironsrc.adsession.a> it = c.c().a().iterator();
+        while (it.hasNext()) {
+            View viewC = it.next().c();
+            if (viewC != null && viewC.hasWindowFocus()) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

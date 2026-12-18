@@ -1,0 +1,41 @@
+package com.google.android.material.shape;
+
+import android.graphics.RectF;
+import androidx.annotation.NonNull;
+import androidx.annotation.RestrictTo;
+import java.util.Arrays;
+
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes7.dex */
+@RestrictTo({RestrictTo.Scope.LIBRARY_GROUP})
+public final class AdjustedCornerSize implements CornerSize {
+    private final float adjustment;
+    private final CornerSize other;
+
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof AdjustedCornerSize)) {
+            return false;
+        }
+        AdjustedCornerSize adjustedCornerSize = (AdjustedCornerSize) obj;
+        return this.other.equals(adjustedCornerSize.other) && this.adjustment == adjustedCornerSize.adjustment;
+    }
+
+    public int hashCode() {
+        return Arrays.hashCode(new Object[]{this.other, Float.valueOf(this.adjustment)});
+    }
+
+    public float getCornerSize(@NonNull RectF rectF) {
+        return Math.max(0.0f, this.other.getCornerSize(rectF) + this.adjustment);
+    }
+
+    public AdjustedCornerSize(float f, @NonNull CornerSize cornerSize) {
+        while (cornerSize instanceof AdjustedCornerSize) {
+            cornerSize = ((AdjustedCornerSize) cornerSize).other;
+            f += ((AdjustedCornerSize) cornerSize).adjustment;
+        }
+        this.other = cornerSize;
+        this.adjustment = f;
+    }
+}

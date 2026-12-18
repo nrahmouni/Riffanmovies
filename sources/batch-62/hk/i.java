@@ -1,0 +1,138 @@
+package hk;
+
+/* JADX INFO: compiled from: HttpHeaders.java */
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes8.dex */
+public class i extends ik.e {
+    public static final ik.d A;
+    public static final ik.d B;
+    public static final ik.d C;
+    public static final ik.d D;
+    public static final ik.d E;
+    public static final ik.d F;
+    public static final ik.d G;
+    public static final ik.d H;
+    public static final ik.d I;
+    public static final ik.d J;
+    public static final ik.d K;
+    public static final ik.d L;
+    public static final ik.d M;
+    public static final ik.d N;
+    public static final ik.d O;
+    public static final ik.d P;
+    public static final ik.d Q;
+    public static final ik.d R;
+    public static final ik.d S;
+    public static final ik.d T;
+    public static final ik.d U;
+    public static final ik.d V;
+    public static final ik.d W;
+    public static final ik.d X;
+    public static final ik.d Y;
+    public static final ik.d Z;
+    public static final ik.d a0;
+    public static final ik.d b0;
+    public static final ik.d c0;
+    public static final i d;
+    public static final ik.d d0;
+
+    /* JADX INFO: renamed from: e, reason: collision with root package name */
+    public static final ik.d f69e;
+    public static final ik.d e0;
+    public static final ik.d f;
+    public static final ik.d f0;
+    public static final ik.d g;
+    public static final ik.d g0;
+    public static final ik.d h;
+    public static final ik.d h0;
+
+    /* JADX INFO: renamed from: i, reason: collision with root package name */
+    public static final ik.d f70i;
+    public static final ik.d i0;
+    public static final ik.d j;
+    public static final ik.d j0;
+    public static final ik.d k;
+    public static final ik.d k0;
+    public static final ik.d l;
+    public static final ik.d l0;
+    public static final ik.d m;
+    public static final ik.d m0;
+    public static final ik.d n;
+    public static final ik.d o;
+    public static final ik.d p;
+    public static final ik.d q;
+    public static final ik.d r;
+    public static final ik.d s;
+    public static final ik.d t;
+    public static final ik.d u;
+    public static final ik.d v;
+    public static final ik.d w;
+    public static final ik.d x;
+    public static final ik.d y;
+    public static final ik.d z;
+
+    static {
+        i iVar = new i();
+        d = iVar;
+        f69e = iVar.a("Host", 27);
+        f = iVar.a("Accept", 19);
+        g = iVar.a("Accept-Charset", 20);
+        h = iVar.a("Accept-Encoding", 21);
+        f70i = iVar.a("Accept-Language", 22);
+        j = iVar.a("Content-Length", 12);
+        k = iVar.a("Connection", 1);
+        l = iVar.a("Cache-Control", 57);
+        m = iVar.a("Date", 2);
+        n = iVar.a("Pragma", 3);
+        o = iVar.a("Trailer", 4);
+        p = iVar.a("Transfer-Encoding", 5);
+        q = iVar.a("Upgrade", 6);
+        r = iVar.a("Via", 7);
+        s = iVar.a("Warning", 8);
+        t = iVar.a("Allow", 9);
+        u = iVar.a("Content-Encoding", 10);
+        v = iVar.a("Content-Language", 11);
+        w = iVar.a("Content-Location", 13);
+        x = iVar.a("Content-MD5", 14);
+        y = iVar.a("Content-Range", 15);
+        z = iVar.a("Content-Type", 16);
+        A = iVar.a("Expires", 17);
+        B = iVar.a("Last-Modified", 18);
+        C = iVar.a("Authorization", 23);
+        D = iVar.a("Expect", 24);
+        E = iVar.a("Forwarded", 25);
+        F = iVar.a("From", 26);
+        G = iVar.a("If-Match", 28);
+        H = iVar.a("If-Modified-Since", 29);
+        I = iVar.a("If-None-Match", 30);
+        J = iVar.a("If-Range", 31);
+        K = iVar.a("If-Unmodified-Since", 32);
+        L = iVar.a("Keep-Alive", 33);
+        M = iVar.a("Max-Forwards", 34);
+        N = iVar.a("Proxy-Authorization", 35);
+        O = iVar.a("Range", 36);
+        P = iVar.a("Request-Range", 37);
+        Q = iVar.a("Referer", 38);
+        R = iVar.a("TE", 39);
+        S = iVar.a("User-Agent", 40);
+        T = iVar.a("X-Forwarded-For", 41);
+        U = iVar.a("X-Forwarded-Proto", 59);
+        V = iVar.a("X-Forwarded-Server", 60);
+        W = iVar.a("X-Forwarded-Host", 61);
+        X = iVar.a("Accept-Ranges", 42);
+        Y = iVar.a("Age", 43);
+        Z = iVar.a("ETag", 44);
+        a0 = iVar.a("Location", 45);
+        b0 = iVar.a("Proxy-Authenticate", 46);
+        c0 = iVar.a("Retry-After", 47);
+        d0 = iVar.a("Server", 48);
+        e0 = iVar.a("Servlet-Engine", 49);
+        f0 = iVar.a("Vary", 50);
+        g0 = iVar.a("WWW-Authenticate", 51);
+        h0 = iVar.a("Cookie", 52);
+        i0 = iVar.a("Set-Cookie", 53);
+        j0 = iVar.a("Set-Cookie2", 54);
+        k0 = iVar.a("MIME-Version", 55);
+        l0 = iVar.a("identity", 56);
+        m0 = iVar.a("Proxy-Connection", 58);
+    }
+}

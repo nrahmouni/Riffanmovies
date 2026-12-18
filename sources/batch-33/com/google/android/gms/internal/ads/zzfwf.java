@@ -1,0 +1,50 @@
+package com.google.android.gms.internal.ads;
+
+import java.util.NoSuchElementException;
+
+/* JADX INFO: compiled from: com.google.android.gms:play-services-ads@@24.4.0 */
+/* JADX INFO: loaded from: /data/user/0/com.apktools.app.decompile/cache/managed/decompile/jadx-temp/session-0/classes5.dex */
+public abstract class zzfwf extends zzgal {
+    private Object zza;
+    private int zzb = 2;
+
+    public abstract Object zza();
+
+    public final Object zzb() {
+        this.zzb = 3;
+        return null;
+    }
+
+    @Override // java.util.Iterator
+    public final boolean hasNext() {
+        zzfve.zzl(this.zzb != 4);
+        int i = this.zzb;
+        int i2 = i - 1;
+        if (i == 0) {
+            throw null;
+        }
+        if (i2 == 0) {
+            return true;
+        }
+        if (i2 != 2) {
+            this.zzb = 4;
+            this.zza = zza();
+            if (this.zzb != 3) {
+                this.zzb = 1;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override // java.util.Iterator
+    public final Object next() {
+        if (hasNext()) {
+            this.zzb = 2;
+            Object obj = this.zza;
+            this.zza = null;
+            return obj;
+        }
+        throw new NoSuchElementException();
+    }
+}
