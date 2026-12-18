@@ -25,10 +25,18 @@ export function makeServer(opts={}) {
   const mediaRoot=opts.mediaRoot||process.env.MEDIA_ROOT||path.resolve(here,'../media');
   const catalogPath=opts.catalogPath||process.env.CATALOG_FILE||path.resolve(here,'../deploy/catalog.json');
   const originalUrl=opts.originalUrl??process.env.ORIGINAL_CATALOG_URL??'';
+  const originalOptions=opts.originalOptions??{
+    method:process.env.ORIGINAL_CATALOG_METHOD||'GET',
+    format:process.env.ORIGINAL_CATALOG_FORMAT||'form',
+    body:process.env.ORIGINAL_CATALOG_BODY||'',
+    headersJson:process.env.ORIGINAL_CATALOG_HEADERS_JSON||'',
+    pageParam:process.env.ORIGINAL_CATALOG_PAGE_PARAM||'',
+    maxPages:process.env.ORIGINAL_CATALOG_MAX_PAGES||'1'
+  };
   const user=opts.user??process.env.RIFFANMOVIES_USER??'', password=opts.password??process.env.RIFFANMOVIES_PASSWORD??'';
   if(Boolean(user)!==Boolean(password)) throw Error('Configura usuario y contraseña juntos.');
   let cache=null, expires=0, pending=null;
-  const catalog=async()=>{if(cache&&Date.now()<expires)return cache;if(!pending)pending=loadCatalog({base,mediaRoot,catalogPath,originalUrl}).then(v=>{cache=v;expires=Date.now()+15000;return v;}).finally(()=>{pending=null;});return pending;};
+  const catalog=async()=>{if(cache&&Date.now()<expires)return cache;if(!pending)pending=loadCatalog({base,mediaRoot,catalogPath,originalUrl,originalOptions}).then(v=>{cache=v;expires=Date.now()+(originalUrl?300000:15000);return v;}).finally(()=>{pending=null;});return pending;};
   return http.createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');

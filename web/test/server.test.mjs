@@ -38,3 +38,20 @@ test('subpath, original JSON, streaming, traversal and authentication',async()=>
   assert.equal((await fetch(base+'/riffanmovies/media/demo.mp4',{headers:{...headers,Range:'bytes=99-'}})).status,416);
  } finally {await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});}
 });
+
+test('recognizes original nested channel modules and VOD lists',()=>{
+ const raw={code:200,result:[{module_name:'Estrenos',block_list:[{vod_info:{id:123,vod_name:'Primera'}},{vod_list:[{id:124,vod_name:'Segunda'}]}]}]};
+ assert.deepEqual(extractEntries(raw).map(v=>v.vod_name),['Primera','Segunda']);
+});
+
+test('authorized POST catalog adapter uses pagination and never exposes headers',async()=>{
+ const {fetchOriginal}=await import('../catalog.mjs');
+ let calls=0;
+ const result=await fetchOriginal({url:'https://example.com/catalog',method:'POST',format:'form',body:'channel_id=42',headersJson:'{"Authorization":"Bearer test-only"}',pageParam:'pn',maxPages:3,fetcher:async(url,options)=>{
+   calls++;assert.equal(options.method,'POST');assert.equal(options.headers.get('authorization'),'Bearer test-only');
+   const body=new URLSearchParams(options.body);assert.equal(body.get('channel_id'),'42');assert.equal(body.get('pn'),String(calls));
+   return new Response(JSON.stringify({result:{list:[{id:calls,vod_name:'Título '+calls}],isHasNextPage:calls<2}}));
+ }});
+ assert.equal(calls,2);assert.equal(result.length,2);
+ await assert.rejects(fetchOriginal({url:'https://example.com/catalog',fetcher:async()=>new Response('',{status:403})}),/AUTHORIZATION/);
+});

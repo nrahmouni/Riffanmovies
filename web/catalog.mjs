@@ -48,7 +48,8 @@ export function normalize(raw,base) {
   const items=episodes(raw,base);
   const externalId=first(raw.id,raw.videoId,raw.vod_id);
   const kindText=first(raw.kind,raw.type,raw.moduleName,raw.videoType);
-  const series=/series|serie|tv|televisi/i.test(kindText)||items.length>1;
+  const explicitMovie=/movie|pel[ií]cula|cine|film/i.test(kindText);
+  const series=/series|serie|tv|televisi/i.test(kindText)||(!explicitMovie&&items.length>1);
   const sources=dedupeSources([...arr(raw.sources).map(v=>source(v,base)),source(raw,base),...(!series ? items.flatMap(e=>e.sources) : [])]);
   return {id:externalId || hash(title+'|'+first(raw.year,raw.vod_year)), title, kind: series?'series':'movie',
     year:first(raw.year,raw.vod_year), genre:first(raw.genre,raw.vod_tag,raw.tag,raw.category), description:first(raw.description,raw.vod_blurb,raw.simpleDesc,raw.videoDesc),
@@ -60,7 +61,7 @@ export function extractEntries(raw) {
   if (Array.isArray(raw)) return raw.flatMap(extractEntries);
   if (!raw || typeof raw!=='object') return [];
   if (first(raw.title,raw.vod_name,raw.name) && (raw.sources||raw.file||raw.url||raw.vod_name||raw.coverUrl||raw.videoId||raw.kind||raw.play_url||raw.episodes)) return [raw];
-  return ['items','list','hotVideos','recommandVideos','recommendVideos','data','result','videos','movies','series','results'].flatMap(key=>extractEntries(raw[key]));
+  return ['items','list','hotVideos','recommandVideos','recommendVideos','data','result','videos','movies','series','results','block_list','vod_info','vod_list','videoList'].flatMap(key=>extractEntries(raw[key]));
 }
 async function scan(root,dir=root,base,depth=0) {
   if (depth>8) return [];
@@ -77,21 +78,68 @@ async function scan(root,dir=root,base,depth=0) {
   }
   return films;
 }
-export async function loadCatalog({base,mediaRoot,catalogPath,originalUrl}) {
+// Operator-configured endpoint and official credentials; never synthesize app signatures.
+export async function fetchOriginal({url,method='GET',format='form',body='',headersJson='',pageParam='',maxPages=1,fetcher=fetch}) {
+  if(!safeHttps(url)) throw new Error('HTTPS required');
+  method=method.toUpperCase();
+  if(!['GET','POST'].includes(method)||!['form','json'].includes(format))throw new Error('Invalid method or body format');
+  const headers=new Headers({accept:'application/json'});
+  if(headersJson){
+    const configured=JSON.parse(headersJson);
+    if(!configured||Array.isArray(configured)||typeof configured!=='object')throw new Error('Invalid headers');
+    for(const [name,value] of Object.entries(configured)){
+      if(typeof value!=='string'||/^(host|connection|content-length|transfer-encoding|cookie)$/i.test(name))throw new Error('Unsupported header');
+      headers.set(name,value);
+    }
+  }
+  let pages=Number(maxPages);
+  if(!Number.isInteger(pages)||pages<1||pages>100)throw new Error('Invalid page limit');
+  if(!pageParam)pages=1;
+  let result=[];
+  const seen=new Set();
+  for(let page=1;page<=pages;page++){
+    const target=new URL(url),opts={method,headers,signal:AbortSignal.timeout(10000),redirect:'error'};
+    if(method==='POST'){
+      if(format==='json'){
+        const data=body?JSON.parse(body):{};
+        if(pageParam)data[pageParam]=page;
+        opts.body=JSON.stringify(data);headers.set('content-type','application/json');
+      }else{
+        const data=new URLSearchParams(body);
+        if(pageParam)data.set(pageParam,String(page));
+        opts.body=data.toString();headers.set('content-type','application/x-www-form-urlencoded');
+      }
+    }else if(pageParam)target.searchParams.set(pageParam,String(page));
+    const response=await fetcher(target,opts);
+    if(response.status===401||response.status===403)throw new Error('AUTHORIZATION');
+    if(!response.ok)throw new Error('UPSTREAM_HTTP_'+response.status);
+    const content=await response.text();
+    if(content.length>20_000_000)throw new Error('Response too large');
+    const data=JSON.parse(content);
+    if(data?.code===401||data?.code===403)throw new Error('AUTHORIZATION');
+    const entries=extractEntries(data);
+    let added=0;
+    for(const entry of entries){
+      const fingerprint=first(entry.id,entry.videoId,entry.vod_id)||hash(first(entry.vod_name,entry.name,entry.title)+'|'+first(entry.vod_year,entry.year));
+      if(!seen.has(fingerprint)){seen.add(fingerprint);result.push(entry);added++;}
+    }
+    const meta=data.result??data.data??data;
+    if(!entries.length||!added||meta.isHasNextPage===false||meta.hasNextPage===false)break;
+  }
+  return result;
+}
+export async function loadCatalog({base,mediaRoot,catalogPath,originalUrl,originalOptions={}}) {
   const warnings=[]; let raw=[];
   try { raw=extractEntries(JSON.parse(await readFile(catalogPath,'utf8'))); }
   catch(e) { if(e.code!=='ENOENT') warnings.push('No se pudo leer el catálogo configurado.'); }
   if(originalUrl) {
     try {
-      if(!safeHttps(originalUrl)) throw Error('HTTPS required');
-      const response=await fetch(originalUrl,{signal:AbortSignal.timeout(10000), headers:{accept:'application/json'},redirect:'error'});
-      if(!response.ok) throw Error('HTTP '+response.status);
-      const content=await response.text();
-      if(content.length>20_000_000) throw Error('too large');
-      const sourceEntries=extractEntries(JSON.parse(content));
+      const sourceEntries=await fetchOriginal({url:originalUrl,...originalOptions});
       if(!sourceEntries.length) warnings.push('El catálogo original no devolvió títulos reconocibles.');
       raw.push(...sourceEntries);
-    } catch { warnings.push('No se pudo conectar al catálogo original configurado.'); }
+    } catch(e) {
+      warnings.push(e.message==='AUTHORIZATION'?'La API original requiere autorización válida.':'No se pudo conectar al catálogo original configurado.');
+    }
   }
   const configured=raw.map(x=>normalize(x,base)).filter(Boolean);
   const seen=new Set(configured.flatMap(i=>[...i.sources,...i.episodes.flatMap(e=>e.sources)].map(s=>s.url)));
