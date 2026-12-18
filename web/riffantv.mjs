@@ -84,13 +84,13 @@ export async function fetchRiffanTvSeries({item,origin,season=1,fetcher=fetch}) 
   }).filter(Boolean);
   return {seasons:seasons.length?seasons:[{number:activeSeason,name:'Temporada '+activeSeason,episodeCount:episodes.length}],activeSeason,episodes};
 }
-export async function resolveRiffanTvPlayback({item,origin,season,episode,language='ES',fetcher=fetch}) {
+export async function resolveRiffanTvPlayback({item,origin,season,episode,language='ES',force=false,fetcher=fetch}) {
   if(item?.remote?.provider!=='riffantv')throw Error('UNKNOWN_TITLE');
   const allowed=ownUrl(item.remote.extractUrl,origin,'/api/extract/stream');
   if(!allowed)throw Error('UNAVAILABLE_SOURCE');
   const target=new URL(allowed);
   // Only the owner's documented catalog resolver; never accept an arbitrary URL from a browser.
-  target.searchParams.delete('url');target.searchParams.set('directOnly','1');
+  target.searchParams.delete('url');target.searchParams.set('directOnly','1');if(force)target.searchParams.set('force','1');
   target.searchParams.set('mediaType',item.remote.mediaType);
   target.searchParams.set('preferLang',['ES','LAT','EN','VOSE'].includes(language)?language:'ES');
   if(item.kind==='series'){

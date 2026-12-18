@@ -6,6 +6,7 @@ import {createReadStream} from 'node:fs';
 import {timingSafeEqual} from 'node:crypto';
 import {loadCatalog,resolveMedia} from './catalog.mjs';
 import {getRiffanTvOrigin,fetchRiffanTvCatalog,fetchRiffanTvSeries,resolveRiffanTvPlayback} from './riffantv.mjs';
+import {PROVIDERS,parseProviderConfig,publicProviders,collectProviderCards,mergeProviderCards,sameTitle,resolvePrimaryProviders,resolvePrimarySeries} from './providers.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mp4':'video/mp4','.m4v':'video/mp4','.webm':'video/webm','.ogv':'video/ogg','.mov':'video/quicktime','.m3u8':'application/vnd.apple.mpegurl','.ts':'video/mp2t','.m4s':'video/iso.segment','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.avif':'image/avif'};
@@ -38,12 +39,16 @@ export function makeServer(opts={}) {
   const riffanTvOrigin=riffanTvUrl?getRiffanTvOrigin(riffanTvUrl):'';
   const riffanTvKey=opts.riffanTvKey??process.env.RIFFANTV_CATALOG_API_KEY??'';
   const riffanTvFetch=opts.riffanTvFetch??fetch;
+  const providers=parseProviderConfig(opts.providerConfig??process.env.RIFFANMOVIES_PROVIDERS_JSON??'');
+  const providerFetch=opts.providerFetch??fetch;
+  const discovered=new Map();
   const user=opts.user??process.env.RIFFANMOVIES_USER??'', password=opts.password??process.env.RIFFANMOVIES_PASSWORD??'';
   if(Boolean(user)!==Boolean(password)) throw Error('Configura usuario y contraseña juntos.');
   let cache=null, expires=0, pending=null;
   const catalog=async()=>{
     if(cache&&Date.now()<expires)return cache;
     if(!pending)pending=(async()=>{
+      const directCatalog=collectProviderCards(providers,{fetcher:providerFetch});
       const primary=await loadCatalog({base,mediaRoot,catalogPath,originalUrl,originalOptions});
       if(riffanTvUrl){
         try {
@@ -56,6 +61,9 @@ export function makeServer(opts={}) {
           if(cache?.source==='riffantv'){primary.items=cache.items;primary.source='riffantv';primary.counts=cache.counts;}
         }
       }
+      primary.items=mergeProviderCards(primary.items,await directCatalog);
+      if(primary.counts){primary.counts={...primary.counts,movies:primary.items.filter(i=>i.kind==='movie').length,series:primary.items.filter(i=>i.kind==='series').length};}
+      primary.providers=publicProviders(providers);primary.riffanTvFallback=Boolean(riffanTvOrigin);
       cache=primary;expires=Date.now()+(riffanTvUrl||originalUrl?300000:15000);return primary;
     })().finally(()=>{pending=null;});
     return pending;
@@ -77,19 +85,45 @@ export function makeServer(opts={}) {
       }
       const route=pathname.slice(base.length);
       if(route==='api/catalog'){res.setHeader('Cache-Control','no-store');return send(res,200,JSON.stringify(await catalog()),'application/json; charset=utf-8');}
+      if(route==='api/search'){
+        res.setHeader('Cache-Control','no-store');
+        const q=(url.searchParams.get('q')||'').trim();
+        if(q.length<2||q.length>120)return send(res,400,JSON.stringify({error:'Búsqueda inválida'}),'application/json');
+        const hits=await collectProviderCards(providers,{q,fetcher:providerFetch});
+        const list=(await catalog()).items;
+        const mapped=mergeProviderCards([],hits.map(hit=>{const match=list.find(i=>i.id===hit.id||sameTitle(i,hit));return match?mergeProviderCards([match],[hit])[0]:hit;}));
+        for(const hit of mapped){if(hit.remote?.provider==='providers'){discovered.set(hit.id,{item:hit,expires:Date.now()+600000});}}
+        for(const [id,value] of discovered)if(value.expires<Date.now()||discovered.size>500)discovered.delete(id);
+        return send(res,200,JSON.stringify({items:mapped}),'application/json; charset=utf-8');
+      }
       if(route==='api/series'||route==='api/play'){
         res.setHeader('Cache-Control','no-store');
         const id=url.searchParams.get('id')||'';
-        if(!riffanTvOrigin||!id||id.length>512)return send(res,400,JSON.stringify({error:'Petición inválida'}),'application/json');
-        const item=(await catalog()).items.find(i=>i.id===id&&i.remote?.provider==='riffantv');
+        if(!id||id.length>512)return send(res,400,JSON.stringify({error:'Petición inválida'}),'application/json');
+        const saved=discovered.get(id),item=(await catalog()).items.find(i=>i.id===id&&['riffantv','providers'].includes(i.remote?.provider))||(saved?.expires>Date.now()?saved.item:null);
         if(!item)return send(res,404,JSON.stringify({error:'Título no disponible'}),'application/json');
+        const season=url.searchParams.get('season')||1,episode=url.searchParams.get('episode'),language=url.searchParams.get('language')||'ES';
+        const fallback=Boolean(riffanTvOrigin&&item.remote.provider==='riffantv');
+        const prefer=url.searchParams.get('provider')||'auto',skip=(url.searchParams.get('skip')||'').split(',').filter(k=>Object.hasOwn(PROVIDERS,k)).slice(0,4);
+        if(!['auto','riffantv',...Object.keys(PROVIDERS)].includes(prefer)||!['ES','LAT','EN','VOSE'].includes(language))return send(res,400,JSON.stringify({error:'Proveedor o idioma inválido'}),'application/json');
         try {
-          const result=route==='api/series'
-            ? await fetchRiffanTvSeries({item,origin:riffanTvOrigin,season:url.searchParams.get('season')||1,fetcher:riffanTvFetch})
-            : await resolveRiffanTvPlayback({item,origin:riffanTvOrigin,season:url.searchParams.get('season'),episode:url.searchParams.get('episode'),language:url.searchParams.get('language')||'ES',fetcher:riffanTvFetch});
+          let result;
+          if(route==='api/series'){
+            try{result=await resolvePrimarySeries({providers,item,season,fetcher:providerFetch});}
+            catch(e){if(!fallback)throw e;result=await fetchRiffanTvSeries({item,origin:riffanTvOrigin,season,fetcher:riffanTvFetch});}
+          }else{
+            try{
+              if(prefer==='riffantv')throw Error('USE_RIFFANTV');
+              result=await resolvePrimaryProviders({providers,item,season,episode,language,prefer,skip,fetcher:providerFetch});
+            }catch(e){
+              if(!fallback||(!['auto','riffantv'].includes(prefer)))throw e;
+              result=await resolveRiffanTvPlayback({item,origin:riffanTvOrigin,season,episode,language,force:url.searchParams.get('retry')==='1',fetcher:riffanTvFetch});
+              result={...result,provider:'riffantv'};
+            }
+          }
           return send(res,200,JSON.stringify(result),'application/json; charset=utf-8');
         }catch(e){
-          const error=e.message==='NO_PUBLIC_STREAM'?'RiffanTV no devolvió una URL pública de reproducción.':e.message==='AUTHORIZATION'?'RiffanTV necesita autorización.':'No hay una señal disponible ahora mismo.';
+          const error=e.message==='NO_PUBLIC_STREAM'?'RiffanTV no devolvió una URL pública de reproducción.':e.message==='AUTHORIZATION'?'RiffanTV necesita autorización.':prefer!=='auto'&&prefer!=='riffantv'?'Ese proveedor no tiene una señal directa disponible; prueba Automático.':'No hay una señal disponible ahora mismo.';
           return send(res,502,JSON.stringify({error}),'application/json; charset=utf-8');
         }
       }

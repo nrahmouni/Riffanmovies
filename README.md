@@ -26,6 +26,29 @@ RIFFANTV_CATALOG_API_KEY=TU_CLAVE
 
 Nunca se envía al navegador ni se almacena en Git. La API propia debe estar desplegada antes de arrancar la app. RiffanMovies obtiene los episodios mediante el endpoint público de detalle de RiffanTV y resuelve las fuentes al pulsar reproducir, utilizando `/api/extract/stream`. Solo acepta enlaces de reproducción HTTPS del propio servidor: si el resolutor devuelve una URL privada o externa, no la expone. Para HLS en navegadores sin soporte nativo, utiliza el reproductor HLS.js servido por RiffanTV en `/vendor/hls.min.js` cuando ambas apps comparten el dominio.
 
+## Proveedores independientes (prioridad de reproducción)
+
+`web/providers.mjs` admite adaptadores de GnulaHD, Movidy, BingeTrix y SeriesMetro con endpoints **autorizados por el operador**. El modo Automático consulta en paralelo los proveedores configurados, acepta la primera respuesta directa compatible con el idioma solicitado y recurre a RiffanTV cuando ninguno ofrece una fuente. La ficha y la búsqueda conservan títulos, carátulas, fondos, sinopsis, géneros, puntuación y año que existan en las respuestas. Se completan los datos ausentes de los títulos coincidentes sin cambiar sus identificadores originales.
+
+Para habilitar los adaptadores, configura `RIFFANMOVIES_PROVIDERS_JSON` en el archivo privado `.env` del VPS. Ejemplo de estructura (los dominios y rutas son ilustrativos, no servidores activos):
+
+```dotenv
+RIFFANMOVIES_PROVIDERS_JSON='{"gnula":{"origin":"https://tu-servidor.example","catalog":"/catalog","search":"/search","play":"/play","series":"/series","imageOrigins":["https://imagenes.example"],"mediaOrigins":["https://video.example"]}}'
+```
+
+Las otras claves admitidas son `movidy`, `bingetrix` y `seriesmetro`. Cada una puede tener su propio origen, rutas, `apiKey` (Bearer opcional) y lista de orígenes HTTPS de vídeo e imágenes. Se pueden usar independientemente los endpoints de catálogo, búsqueda y reproducción:
+
+| Endpoint GET configurado | Parámetros | Respuesta |
+|---|---|---|
+| catalog | limit=500 | `{items: [...]}` |
+| search | q | `{items: [...]}` |
+| series | title, tmdbId, mediaType, year, season, language | `{activeSeason, seasons:[{number,name,episodeCount}], episodes:[{number,season,title}]}` |
+| play | title, tmdbId, mediaType, year, language, season, episode | `{tracks:[{url,kind,language,mime}]}` |
+
+Las películas/series aceptan `id,title,mediaType,tmdbId,year,poster,backdrop,description,genres,rating`. Las claves alternativas `img`, `posterUrl`, `backdropUrl`, `overview` también se normalizan. Para fuentes HTML autorizadas pueden utilizarse `searchFormat` y `catalogFormat` con `gnula-html`, `movidy-html` o `seriesmetro-html`; el adaptador reconoce enlaces de ficha, títulos, imágenes lazy-load y metadatos estructurados de las tarjetas. No inventa imágenes que no existan. El catálogo independiente se limita a 500 títulos solicitados por proveedor; la búsqueda permite localizar otros títulos.
+
+No se incluyen dominios de terceros activos, descifrado de reproductores, tokens extraídos de HTML ni mecanismos para superar restricciones de acceso. Los streams deben ser directos HLS, MP4 o WebM, reproducibles en el navegador (CORS cuando sea necesario) y pertenecer a un origen configurado. Sin configurar los endpoints, RiffanTV sigue funcionando como única fuente. Las conexiones y carátulas externas requieren una comprobación real una vez configuradas.
+
 ## Catálogo de la aplicación Android
 
 El ZIP contiene las clases Java de los modelos de catálogo, pero no una exportación completa de los títulos y vídeos. Se reconocen `HomeVideoPageEntry`, `HomeVideoEntity`, `RecommandVideosEntity`, `VideoInfoModel` y `VideoBean` en los datos JSON: `list`, `hotVideos`, `recommandVideos`, `vod_name`, `vod_pic`, `vod_year`, `vod_blurb`, `vod_tag`, `vod_collection`, `vod_url`, `play_url` y `episodeNum`. El adaptador también acepta el formato web de `deploy/catalog.example.json`.

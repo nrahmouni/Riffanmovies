@@ -72,6 +72,7 @@
             <div id="season-controls" hidden><label for="season">Temporada</label><select id="season"></select></div>
             <div id="episode-controls" hidden><label for="episode">Episodio</label><select id="episode"></select></div>
             <div id="language-controls" hidden><label for="language">Idioma preferido</label><select id="language"><option value="ES">Español</option><option value="LAT">Latino</option><option value="EN">Inglés</option><option value="VOSE">VOSE</option></select></div>
+            <div id="provider-controls" hidden><label for="provider">Proveedor</label><select id="provider"><option value="auto">Automático</option></select></div>
             <div id="source-controls" hidden><label for="source">Fuente</label><select id="source"></select></div>
           </div></div>
           <div class="actions detail-actions"><button id="play" class="primary"><span class="play-icon" aria-hidden="true"></span><span>Reproducir</span></button><button id="favorite" class="secondary">+ Mi lista</button></div>
@@ -116,6 +117,7 @@
       </div>
       <section id="watch-options" class="watch-options" aria-label="Opciones de reproducción">
         <div id="watch-options-slot"></div>
+        <p id="watch-source-label" class="meta" role="status" hidden></p>
         <div id="watch-episodes" class="watch-episodes" hidden><button id="watch-prev" class="secondary">‹ Anterior</button><button id="watch-next" class="primary">Siguiente episodio <span aria-hidden="true">›</span></button></div>
       </section>
     </div>
