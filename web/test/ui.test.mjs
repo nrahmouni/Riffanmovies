@@ -97,3 +97,9 @@ test('genre collections are based on actual available items and related titles s
   run("items=Array.from({length:12},(_,i)=>({...sample[0],id:'g'+i,title:'Título '+i,genre:i<6?'Acción':'Drama'}));selectHero();render()");
   assert.equal(ids['genre-shelves'].children.length,2);
 });
+test('invalid upstream years do not rank as recent releases or appear as release metadata',()=>{
+  const {run}=fixture();
+  assert.equal(run("year({...sample[0],year:'2099'})"),0);
+  assert.equal(run("meta({...sample[0],year:'2099'}).includes('2099')"),false);
+  assert.equal(run("[{...sample[0],year:'2099'},sample[1]].sort(newest)[0].id"),'b');
+});

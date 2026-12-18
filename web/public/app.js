@@ -5,7 +5,7 @@ let items=[],view='home',favoriteIds=new Set(read('favorites',[])),history=read(
 const video=$('player'),detail=$('detail');
 const allSources=()=>selected?.episodes?.length?selected.episodes[episodeIndex]?.sources||[]:selected?.sources||[];
 const key=()=>selected?selected.id+':'+(selected.episodes[episodeIndex]?.id||'main'):'';
-const meta=i=>[i.kind==='series'?'Serie':'Película',i.year,i.genre,i.rating&&'★ '+i.rating].filter(Boolean).join(' · ');
+const meta=i=>[i.kind==='series'?'Serie':'Película',year(i),i.genre,score(i)>0&&'★ '+i.rating].filter(Boolean).join(' · ');
 function text(id,value){$(id).textContent=value||'';}
 function picture(el,url){if(el.getAttribute('src')===url&&!el.hidden)return;el.hidden=!url;el.removeAttribute('src');if(url){el.onerror=()=>el.hidden=true;el.src=url;}}
 let heroItems=[],heroIndex=0,loading=true,loadFailed=false;
@@ -13,7 +13,7 @@ const normalized=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''
 const genresOf=i=>String(i.genre||'').split(/[,/|]/).map(g=>g.trim()).filter(Boolean);
 const playable=i=>Boolean(i.remote?.canPlay||i.sources?.length||i.episodes?.length);
 const score=i=>Number.parseFloat(String(i.rating||'').replace(',','.'))||0;
-const year=i=>Number.parseInt(i.year,10)||0;
+const year=i=>{const n=Number.parseInt(i.year,10);return n>=1888&&n<=new Date().getFullYear()+1?n:0;};
 const newest=(a,b)=>year(b)-year(a)||score(b)-score(a);
 const rated=(a,b)=>score(b)-score(a)||year(b)-year(a);
 function favoriteButton(b,id,label=false){
@@ -43,7 +43,7 @@ function card(i,progress,wide=false){
   if(artwork){const img=document.createElement('img');img.src=artwork;img.alt='';img.loading='lazy';img.decoding='async';img.onerror=()=>img.remove();p.append(img);}
   if(progress&&progress.duration>0){const t=document.createElement('div');t.className='progress-track';const v=document.createElement('progress');v.className='progress-value';v.max=progress.duration;v.value=progress.time;v.setAttribute('aria-label','Progreso de reproducción');t.append(v);p.append(t);}
   const title=document.createElement('span');title.className='card-title';title.textContent=i.title;
-  const m=document.createElement('span');m.className='card-meta';m.textContent=[i.year,i.kind==='series'?'Serie':'Película',score(i)>0?'★ '+i.rating:''].filter(Boolean).join(' · ');
+  const m=document.createElement('span');m.className='card-meta';m.textContent=[year(i),i.kind==='series'?'Serie':'Película',score(i)>0?'★ '+i.rating:''].filter(Boolean).join(' · ');
   b.append(p,title,m);b.onclick=()=>open(i,progress,Boolean(progress));
   const fav=document.createElement('button');fav.className='card-save';fav.dataset.favoriteId=i.id;favoriteButton(fav,i.id);fav.onclick=()=>toggleFavorite(i);
   a.append(b,fav);
@@ -56,7 +56,7 @@ function card(i,progress,wide=false){
 }
 function latest(i){return Object.values(history).filter(h=>h.id===i.id&&h.time>5&&(!h.duration||h.time<h.duration-15)).sort((a,b)=>b.updated-a.updated)[0];}
 function selectHero(){
-  const pool=items.filter(i=>i.backdrop&&playable(i)).sort((a,b)=>Number(b.featured)-Number(a.featured)||newest(a,b));
+  const pool=items.filter(i=>i.backdrop&&playable(i)).sort((a,b)=>Number(b.featured)-Number(a.featured)||Number(Boolean(year(b)))-Number(Boolean(year(a)))||Number(b.backdrop!==b.poster)-Number(a.backdrop!==a.poster)||newest(a,b));
   const movies=pool.filter(i=>i.kind==='movie'),series=pool.filter(i=>i.kind==='series');
   heroItems=[movies[0],series[0],movies[1],series[1],movies[2]].filter(Boolean);
   for(const i of pool){if(heroItems.length>=5)break;if(!heroItems.includes(i))heroItems.push(i);}
