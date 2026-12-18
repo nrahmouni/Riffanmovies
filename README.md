@@ -14,6 +14,18 @@ npm start
 
 Abre http://localhost:8080/riffanmovies/.
 
+## Catálogo propio de RiffanTV
+
+Docker Compose conecta por defecto con `https://riffantv.duckdns.org/api/channel/get_list`, utilizando exclusivamente los filtros `type=movies` y `type=series` y páginas de hasta 500 títulos. Se respetan los metadatos y recuentos devueltos por la API; el catálogo se sincroniza cada cinco minutos cuando se solicita. Los canales y deportes no se importan.
+
+Si el servidor de RiffanTV tiene configurado `EXTERNAL_CATALOG_API_KEY`, coloca **esa misma clave** en el archivo privado `.env` de RiffanMovies:
+
+```dotenv
+RIFFANTV_CATALOG_API_KEY=TU_CLAVE
+```
+
+Nunca se envía al navegador ni se almacena en Git. La API propia debe estar desplegada antes de arrancar la app. RiffanMovies obtiene los episodios mediante el endpoint público de detalle de RiffanTV y resuelve las fuentes al pulsar reproducir, utilizando `/api/extract/stream`. Solo acepta enlaces de reproducción HTTPS del propio servidor: si el resolutor devuelve una URL privada o externa, no la expone. Para HLS en navegadores sin soporte nativo, utiliza el reproductor HLS.js servido por RiffanTV en `/vendor/hls.min.js` cuando ambas apps comparten el dominio.
+
 ## Catálogo de la aplicación Android
 
 El ZIP contiene las clases Java de los modelos de catálogo, pero no una exportación completa de los títulos y vídeos. Se reconocen `HomeVideoPageEntry`, `HomeVideoEntity`, `RecommandVideosEntity`, `VideoInfoModel` y `VideoBean` en los datos JSON: `list`, `hotVideos`, `recommandVideos`, `vod_name`, `vod_pic`, `vod_year`, `vod_blurb`, `vod_tag`, `vod_collection`, `vod_url`, `play_url` y `episodeNum`. El adaptador también acepta el formato web de `deploy/catalog.example.json`.

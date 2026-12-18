@@ -10,6 +10,8 @@ services:
       PORT: "8080"
       MEDIA_ROOT: /media
       CATALOG_FILE: /config/catalog.json
+      RIFFANTV_CATALOG_URL: "${RIFFANTV_CATALOG_URL:-https://riffantv.duckdns.org/api/channel/get_list}"
+      RIFFANTV_CATALOG_API_KEY: "${RIFFANTV_CATALOG_API_KEY:-}"
       ORIGINAL_CATALOG_URL: "${ORIGINAL_CATALOG_URL:-}"
       ORIGINAL_CATALOG_METHOD: "${ORIGINAL_CATALOG_METHOD:-GET}"
       ORIGINAL_CATALOG_FORMAT: "${ORIGINAL_CATALOG_FORMAT:-form}"

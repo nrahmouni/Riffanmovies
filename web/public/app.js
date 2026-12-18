@@ -1,7 +1,7 @@
 const $ = id=>document.getElementById(id);
 const read = (key, fallback)=>{try{return JSON.parse(localStorage.getItem('riffanmovies:'+key))??fallback;}catch{return fallback;}};
 const save = (key,value)=>{try{localStorage.setItem('riffanmovies:'+key,JSON.stringify(value));}catch{}};
-let items=[],view='home',favoriteIds=new Set(read('favorites',[])),history=read('history',{}),selected=null,episodeIndex=0,sourceIndex=0,lastSave=0,limit=60;
+let items=[],view='home',favoriteIds=new Set(read('favorites',[])),history=read('history',{}),selected=null,episodeIndex=0,sourceIndex=0,lastSave=0,limit=60,selectedSeason=1,detailSeq=0,playSeq=0,hls=null,hlsLoader=null,playing=false,playAbort=null,detailAbort=null;
 const video=$('player'),detail=$('detail');
 const allSources=()=>selected?.episodes?.length?selected.episodes[episodeIndex]?.sources||[]:selected?.sources||[];
 const key=()=>selected?selected.id+':'+(selected.episodes[episodeIndex]?.id||'main'):'';
@@ -27,7 +27,7 @@ function render(){
   if(view==='home'&&!q&&!genre){
     const recommended=filtered.find(i=>i.featured)||filtered.find(i=>i.backdrop)||filtered[0];
     $('hero').hidden=false;text('hero-title',recommended.title);text('hero-meta',meta(recommended));text('hero-description',recommended.description);
-    picture($('hero-image'),recommended.backdrop||recommended.poster);$('hero-play').disabled=!recommended.sources.length&&!recommended.episodes.length;
+    picture($('hero-image'),recommended.backdrop||recommended.poster);$('hero-play').disabled=!recommended.remote?.canPlay&&!recommended.sources.length&&!recommended.episodes.length;
     $('hero-play').onclick=()=>open(recommended,latest(recommended),true);$('hero-info').onclick=()=>open(recommended);
     const continued=items.map(i=>[i,latest(i)]).filter(x=>x[1]).sort((a,b)=>b[1].updated-a[1].updated);
     if(continued.length){$('continue-section').hidden=false;$('continue').replaceChildren(...continued.map(([i,h])=>card(i,h)));}
@@ -40,43 +40,108 @@ async function load(){
   try{const response=await fetch('./api/catalog',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();items=data.items||[];
     const genres=[...new Set(items.flatMap(i=>i.genre.split(/[,/|]/).map(g=>g.trim()).filter(Boolean)))].sort();
     const previous=$('genre').value;$('genre').replaceChildren(new Option('Todos los géneros',''),...genres.map(g=>new Option(g,g)));if(genres.includes(previous))$('genre').value=previous;
-    text('status',(data.warnings||[]).join(' '));
+    text('status',[data.counts?data.counts.movies+' películas · '+data.counts.series+' series':'',...(data.warnings||[])].filter(Boolean).join(' · '));
   }catch{items=[];text('status','No se pudo cargar el catálogo. Vuelve a intentarlo.');}
   render();
 }
 function updateSources(){
   const sources=allSources();$('source').replaceChildren(...sources.map((s,i)=>new Option([s.name,s.language].filter(Boolean).join(' · '),String(i))));
-  sourceIndex=0;$('source-controls').hidden=sources.length<=1;$('play').disabled=!sources.length;
-  text('detail-status',sources.length?'':'Este título no tiene vídeo disponible.');
+  sourceIndex=0;$('source-controls').hidden=sources.length<=1;
+  const remote=selected?.remote;
+  const canPlay=remote?remote.canPlay&&(selected.kind!=='series'||!!selected.episodes.length):sources.length>0;
+  $('play').disabled=!canPlay;$('language-controls').hidden=!remote;
+  text('detail-status',canPlay?'':'Este título no tiene vídeo disponible.');
 }
-function open(i,progress,start=false){
-  stop();selected=i;episodeIndex=0;sourceIndex=0;
+function renderEpisodes(){
+  $('episode-controls').hidden=!selected?.episodes?.length;
+  $('episode').replaceChildren(...(selected?.episodes||[]).map((e,n)=>new Option('T'+e.season+' · '+e.title,String(n))));
+  $('episode').value=String(episodeIndex);
+}
+async function loadSeason(season,progress,start=false){
+  if(!selected?.remote||selected.kind!=='series')return;
+  detailAbort?.abort();detailAbort=new AbortController();const seq=++detailSeq;const id=selected.id;
+  $('play').disabled=true;text('detail-status','Cargando episodios…');$('episode-controls').hidden=true;
+  try {
+    const response=await fetch('./api/series?'+new URLSearchParams({id,season:String(season)}),{signal:detailAbort.signal,cache:'no-store'});
+    const data=await response.json();if(!response.ok)throw Error(data.error||'No se pudieron cargar los episodios.');
+    if(seq!==detailSeq||selected?.id!==id||!detail.open)return;
+    const seasons=data.seasons||[];selectedSeason=data.activeSeason||season;
+    $('season-controls').hidden=!seasons.length;
+    $('season').replaceChildren(...seasons.map(x=>new Option(x.name||'Temporada '+x.number,String(x.number))));$('season').value=String(selectedSeason);
+    selected.episodes=data.episodes||[];episodeIndex=0;
+    if(progress?.episode){const idx=selected.episodes.findIndex(e=>e.id===progress.episode);if(idx>=0)episodeIndex=idx;}
+    renderEpisodes();updateSources();
+    if(start&&!$('play').disabled)play();
+  }catch(e){if(e.name!=='AbortError'&&seq===detailSeq&&selected?.id===id){selected.episodes=[];renderEpisodes();$('play').disabled=true;text('detail-status',e.message||'No se pudieron cargar los episodios.');}}
+}
+async function open(i,progress,start=false){
+  stop();detailAbort?.abort();detailSeq++;selected={...i,episodes:[...i.episodes]};episodeIndex=0;sourceIndex=0;selectedSeason=progress?.season||1;
   if(progress&&i.episodes.length){let n=i.episodes.findIndex(e=>e.id===progress.episode);if(n>=0)episodeIndex=n;}
   $('detail').showModal();text('detail-title',i.title);text('detail-meta',meta(i));text('detail-description',i.description);picture($('detail-poster'),i.poster);
-  $('episode-controls').hidden=!i.episodes.length;$('episode').replaceChildren(...i.episodes.map((e,n)=>new Option('T'+e.season+' · '+e.title,String(n))));$('episode').value=String(episodeIndex);
-  updateSources();text('favorite',favoriteIds.has(i.id)?'✓ En mi lista':'+ Mi lista');
+  $('season-controls').hidden=true;renderEpisodes();updateSources();text('favorite',favoriteIds.has(i.id)?'✓ En mi lista':'+ Mi lista');
+  if(i.remote&&i.kind==='series'){await loadSeason(selectedSeason,progress,start);return;}
   if(start&&!$('play').disabled)play();
 }
 function persist(){
-  if(!selected||!Number.isFinite(video.currentTime)||video.currentTime<1||!video.getAttribute('src'))return;
-  history[key()]={id:selected.id,episode:selected.episodes[episodeIndex]?.id||'',time:video.currentTime,duration:Number.isFinite(video.duration)?video.duration:0,updated:Date.now()};
+  if(!selected||!playing||!Number.isFinite(video.currentTime)||video.currentTime<1)return;
+  history[key()]={id:selected.id,episode:selected.episodes[episodeIndex]?.id||'',season:selected.episodes[episodeIndex]?.season||1,time:video.currentTime,duration:Number.isFinite(video.duration)?video.duration:0,updated:Date.now()};
   save('history',history);
 }
-function stop(){persist();video.pause();video.removeAttribute('src');video.load();$('player-wrap').hidden=true;text('player-error','');}
-function play(){
-  const s=allSources()[sourceIndex];if(!s)return;stop();$('player-wrap').hidden=false;
-  if(s.mime==='application/vnd.apple.mpegurl'&&!video.canPlayType(s.mime)&&!video.canPlayType('application/x-mpegURL')){text('player-error','Este navegador no reproduce HLS de forma nativa. Selecciona una fuente MP4/WebM o utiliza un navegador compatible.');return;}
-  video.src=s.url;
-  const seek=history[key()]?.time;video.addEventListener('loadedmetadata',()=>{if(seek&&seek<video.duration-10)video.currentTime=seek;},{once:true});
-  video.play().catch(()=>{});
+function stop(){
+  persist();playSeq++;playAbort?.abort();playing=false;video.pause();if(hls){hls.destroy();hls=null;}
+  video.removeAttribute('src');video.load();$('player-wrap').hidden=true;text('player-error','');
+}
+function ensureHls(){
+  if(window.Hls)return Promise.resolve(window.Hls);
+  if(!hlsLoader)hlsLoader=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src='/vendor/hls.min.js';script.async=true;
+    script.onload=()=>window.Hls?resolve(window.Hls):reject(Error('HLS no disponible'));
+    script.onerror=()=>reject(Error('HLS no disponible'));document.head.append(script);
+  }).catch(e=>{hlsLoader=null;throw e;});
+  return hlsLoader;
+}
+async function play(){
+  if(!selected)return;
+  const item=selected,ep=selected.episodes[episodeIndex],local=allSources()[sourceIndex];
+  if(!item.remote&&!local)return;
+  stop();const seq=playSeq;playAbort=new AbortController();$('player-wrap').hidden=false;
+  const remote=item.remote;
+  let s=local;
+  if(remote){
+    text('player-error','Buscando una fuente de RiffanTV…');$('play').disabled=true;
+    try{
+      const q=new URLSearchParams({id:item.id,language:$('language').value});
+      if(item.kind==='series'){if(!ep)throw Error('Selecciona un episodio.');q.set('season',String(ep.season));q.set('episode',String(ep.number));}
+      const response=await fetch('./api/play?'+q,{signal:playAbort.signal,cache:'no-store'});
+      const data=await response.json();if(!response.ok)throw Error(data.error||'No hay una señal disponible.');
+      if(seq!==playSeq||selected?.id!==item.id||!detail.open)return;s=data;
+    }catch(e){if(e.name!=='AbortError'&&seq===playSeq)text('player-error',e.message||'No hay una señal disponible.');return;}
+    finally{if(seq===playSeq)$('play').disabled=false;}
+  }
+  if(seq!==playSeq||!s?.url||!detail.open)return;
+  text('player-error','');const seek=history[key()]?.time;
+  video.addEventListener('loadedmetadata',()=>{if(seq===playSeq&&seek&&seek<video.duration-10)video.currentTime=seek;},{once:true});
+  if(s.mime==='application/vnd.apple.mpegurl'&&!video.canPlayType(s.mime)&&!video.canPlayType('application/x-mpegURL')){
+    try{
+      const Hls=await ensureHls();if(seq!==playSeq||!detail.open)return;
+      if(!Hls.isSupported())throw Error('Este navegador no es compatible con HLS.');
+      hls=new Hls({enableWorker:false});hls.attachMedia(video);hls.loadSource(s.url);playing=true;
+      hls.on(Hls.Events.MANIFEST_PARSED,()=>{if(seq===playSeq)video.play().catch(()=>{});});
+      hls.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal&&seq===playSeq)text('player-error','No se pudo reproducir la señal HLS.');});
+    }catch(e){if(seq===playSeq)text('player-error',e.message||'No se pudo iniciar HLS.');}
+    return;
+  }
+  video.src=s.url;playing=true;video.play().catch(()=>{});
 }
 video.addEventListener('timeupdate',()=>{if(Date.now()-lastSave>3000){lastSave=Date.now();persist();}});
-video.addEventListener('error',()=>{if(video.getAttribute('src'))text('player-error','No se pudo reproducir esta fuente. Comprueba el formato, la autorización y la disponibilidad o elige otra fuente.');});
+video.addEventListener('error',()=>{if(playing)text('player-error','No se pudo reproducir esta fuente. Comprueba el formato, la autorización y la disponibilidad o elige otra fuente.');});
+$('season').onchange=()=>{stop();loadSeason(Number($('season').value));};
 $('episode').onchange=()=>{stop();episodeIndex=Number($('episode').value);updateSources();};
 $('source').onchange=()=>{stop();sourceIndex=Number($('source').value);play();};
+$('language').onchange=()=>{if(playing){stop();play();}};
 $('play').onclick=play;
 $('favorite').onclick=()=>{if(!selected)return;favoriteIds.has(selected.id)?favoriteIds.delete(selected.id):favoriteIds.add(selected.id);save('favorites',[...favoriteIds]);text('favorite',favoriteIds.has(selected.id)?'✓ En mi lista':'+ Mi lista');};
-$('close-detail').onclick=()=>detail.close();detail.addEventListener('close',()=>{stop();selected=null;render();});
+$('close-detail').onclick=()=>detail.close();detail.addEventListener('close',()=>{stop();detailAbort?.abort();detailSeq++;selected=null;render();});
 detail.addEventListener('click',e=>{if(e.target===detail)detail.close();});
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{view=b.dataset.view;limit=60;$('search').value='';$('genre').value='';render();});
 $('search').oninput=()=>{limit=60;render();};$('genre').onchange=()=>{limit=60;render();};$('more').onclick=()=>{limit+=60;render();};$('retry').onclick=load;window.addEventListener('pagehide',persist);
