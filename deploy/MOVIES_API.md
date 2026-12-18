@@ -22,6 +22,16 @@ Los nueve archivos DEX del APK Movie.apk coinciden byte a byte (SHA-256) con los
 
 El dominio de arranque está confirmado por análisis estático; no se ha verificado que esté disponible actualmente ni que admita clientes web. El catálogo es remoto: no está incluido como base de datos de títulos en el APK. Los modelos definen `result`, `block_list`, `vod_info`, `vod_list`, `vod_collection`, `vod_name`, `vod_pic` y `vod_url`. Las fichas pueden llegar sin fuentes hasta una consulta de detalle.
 
+## Segundo APK: PPCine (ppcinees.apk)
+
+El segundo APK es distinto: paquete `com.movievn.cinevi`, versión 4.0.0 (40000), 12 archivos DEX. El análisis estático del código DEX confirma:
+
+- `classes12.dex`, clase `ob.b`, método `b()`: URL base `https://movievn.z3azky.com/`.
+- `classes3.dex`, clase `tc.c0`, método `g()`: `https://movievn.m5e7.com/error.png` (imagen de error; no un servidor de catálogo confirmado).
+- `classes3.dex`: contiene las mismas rutas `/api/channel/get_list`, `/api/channel/get_info`, `/api/search/result`, `/api/search/screen`, `/api/vod/info_new` y `/api/public/init` de la primera aplicación.
+
+La URL anterior `https://kuht.52s7g.com/` no aparece en los DEX de PPCine 4.0.0. No se encontró una base de datos de títulos estática en el nuevo APK. El servidor de PPCine no se ha verificado en vivo ni se han recuperado credenciales privadas de la app. Se puede seleccionar un endpoint de PPCine en el adaptador si existe autorización para acceder a su API.
+
 ## Conexión autorizada
 
 RiffanMovies admite un fichero exportado del catálogo original en deploy/catalog.json, o una URL HTTPS aprobada por el proveedor. En .env se puede configurar ORIGINAL_CATALOG_URL, ORIGINAL_CATALOG_METHOD (GET/POST), ORIGINAL_CATALOG_FORMAT (form/json), ORIGINAL_CATALOG_BODY, ORIGINAL_CATALOG_PAGE_PARAM y ORIGINAL_CATALOG_MAX_PAGES (1-100).
