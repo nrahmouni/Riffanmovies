@@ -78,3 +78,22 @@ test('history creates a continue-watching rail with progress',()=>{
   assert.equal(ids.continue.children.length,1);
   assert.equal(ids.continue.children[0].children[0].attrs['aria-label'],'Continuar Árbol');
 });
+test('widescreen rails use real backdrop and offer direct playback',()=>{
+  const {ids}=fixture();
+  const tile=ids['movies-rail'].children[0];
+  assert.match(tile.className,/landscape/);
+  assert.equal(tile.children[0].children[0].children[1].src,'/backdrop.jpg');
+  assert.equal(tile.children[2].attrs['aria-label'],'Reproducir Árbol');
+  assert.equal(typeof tile.children[2].onclick,'function');
+  assert.equal(ids['hero-dots'].children[0].children[0].children[0].src,'/backdrop.jpg');
+});
+test('genre collections are based on actual available items and related titles share genres',()=>{
+  const {run,ids}=fixture();
+  const groups=run("genreCollections(Array.from({length:12},(_,i)=>({...sample[0],id:'g'+i,title:'Título '+i,genre:i<6?'Acción':'Drama'})))");
+  assert.equal(groups.length,2);
+  assert.equal(groups[0].items.length,6);
+  assert.equal(groups[1].items.length,6);
+  assert.equal(run("relatedTitles(sample[0]).map(x=>x.id).join(',')"),'c');
+  run("items=Array.from({length:12},(_,i)=>({...sample[0],id:'g'+i,title:'Título '+i,genre:i<6?'Acción':'Drama'}));selectHero();render()");
+  assert.equal(ids['genre-shelves'].children.length,2);
+});
