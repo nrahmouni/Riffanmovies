@@ -58,10 +58,14 @@ function latest(i){return Object.values(history).filter(h=>h.id===i.id&&h.time>5
 function selectHero(){
   const pool=items.filter(i=>i.backdrop&&playable(i)).sort((a,b)=>Number(b.featured)-Number(a.featured)||Number(Boolean(year(b)))-Number(Boolean(year(a)))||Number(b.backdrop!==b.poster)-Number(a.backdrop!==a.poster)||newest(a,b));
   const movies=pool.filter(i=>i.kind==='movie'),series=pool.filter(i=>i.kind==='series');
-  heroItems=[movies[0],series[0],movies[1],series[1],movies[2]].filter(Boolean);
-  for(const i of pool){if(heroItems.length>=5)break;if(!heroItems.includes(i))heroItems.push(i);}
-  if(!heroItems.length)heroItems=items.filter(i=>i.poster&&playable(i)).slice(0,5);
-  if(!heroItems.length)heroItems=items.slice(0,1);
+  heroItems=[];const titles=new Set();
+  const add=i=>{if(!i||heroItems.length>=5)return;const title=normalized(i.title).trim();if(titles.has(title))return;titles.add(title);heroItems.push(i);};
+  const queues=[movies,series];const offsets=[0,0];
+  while(heroItems.length<5&&queues.some((q,n)=>offsets[n]<q.length)){
+    for(let n=0;n<queues.length;n++){const q=queues[n];while(offsets[n]<q.length&&titles.has(normalized(q[offsets[n]].title).trim()))offsets[n]++;if(offsets[n]<q.length)add(q[offsets[n]++]);}
+  }
+  if(!heroItems.length)for(const i of items.filter(i=>i.poster&&playable(i)))add(i);
+  if(!heroItems.length)add(items[0]);
   heroIndex=0;
 }
 function showHero(){

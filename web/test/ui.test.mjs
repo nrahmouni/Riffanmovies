@@ -103,3 +103,8 @@ test('invalid upstream years do not rank as recent releases or appear as release
   assert.equal(run("meta({...sample[0],year:'2099'}).includes('2099')"),false);
   assert.equal(run("[{...sample[0],year:'2099'},sample[1]].sort(newest)[0].id"),'b');
 });
+test('featured carousel avoids duplicate title names from separate catalog entries',()=>{
+  const {run}=fixture();
+  const names=run("items=[...sample,{...sample[0],id:'duplicate-title',kind:'series'}];selectHero();heroItems.map(i=>i.title).join('|')");
+  assert.equal(names,'Árbol|Luz|Cielo');
+});
