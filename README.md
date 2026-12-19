@@ -8,27 +8,16 @@ Requiere Node.js 22+:
 
 ```bash
 cd web
+npm ci
 npm test
 npm start
 ```
 
 Abre http://localhost:8080/riffanmovies/.
 
-## Catálogo propio de RiffanTV
+## Proveedores independientes (únicas fuentes externas)
 
-Docker Compose conecta por defecto con `https://riffantv.duckdns.org/api/channel/get_list`, utilizando exclusivamente los filtros `type=movies` y `type=series` y páginas de hasta 500 títulos. Se respetan los metadatos y recuentos devueltos por la API; el catálogo se sincroniza cada cinco minutos cuando se solicita. Los canales y deportes no se importan.
-
-Si el servidor de RiffanTV tiene configurado `EXTERNAL_CATALOG_API_KEY`, coloca **esa misma clave** en el archivo privado `.env` de RiffanMovies:
-
-```dotenv
-RIFFANTV_CATALOG_API_KEY=TU_CLAVE
-```
-
-Nunca se envía al navegador ni se almacena en Git. La API propia debe estar desplegada antes de arrancar la app. RiffanMovies obtiene los episodios mediante el endpoint público de detalle de RiffanTV y resuelve las fuentes al pulsar reproducir, utilizando `/api/extract/stream`. Solo acepta enlaces de reproducción HTTPS del propio servidor: si el resolutor devuelve una URL privada o externa, no la expone. Para HLS en navegadores sin soporte nativo, utiliza el reproductor HLS.js servido por RiffanTV en `/vendor/hls.min.js` cuando ambas apps comparten el dominio.
-
-## Proveedores independientes (prioridad de reproducción)
-
-`web/providers.mjs` admite adaptadores de GnulaHD, Movidy, BingeTrix y SeriesMetro con endpoints **autorizados por el operador**. El modo Automático consulta en paralelo los proveedores configurados, acepta la primera respuesta directa compatible con el idioma solicitado y recurre a RiffanTV cuando ninguno ofrece una fuente. La ficha y la búsqueda conservan títulos, carátulas, fondos, sinopsis, géneros, puntuación y año que existan en las respuestas. Se completan los datos ausentes de los títulos coincidentes sin cambiar sus identificadores originales.
+`web/providers.mjs` admite adaptadores de GnulaHD, Movidy, BingeTrix y SeriesMetro con endpoints **autorizados por el operador**. El modo Automático consulta en paralelo los proveedores configurados, acepta la primera respuesta directa compatible con el idioma solicitado y devuelve un error claro cuando ninguno ofrece una fuente. No existe respaldo de RiffanTV. La ficha y la búsqueda conservan títulos, carátulas, fondos, sinopsis, géneros, puntuación y año que existan en las respuestas. Se completan los datos ausentes de los títulos coincidentes sin cambiar sus identificadores originales.
 
 Para habilitar los adaptadores, configura `RIFFANMOVIES_PROVIDERS_JSON` en el archivo privado `.env` del VPS. Ejemplo de estructura (los dominios y rutas son ilustrativos, no servidores activos):
 
@@ -47,16 +36,16 @@ Las otras claves admitidas son `movidy`, `bingetrix` y `seriesmetro`. Cada una p
 
 Las películas/series aceptan `id,title,mediaType,tmdbId,year,poster,backdrop,description,genres,rating`. Las claves alternativas `img`, `posterUrl`, `backdropUrl`, `overview` también se normalizan. Para fuentes HTML autorizadas pueden utilizarse `searchFormat` y `catalogFormat` con `gnula-html`, `movidy-html` o `seriesmetro-html`; el adaptador reconoce enlaces de ficha, títulos, imágenes lazy-load y metadatos estructurados de las tarjetas. No inventa imágenes que no existan. El catálogo independiente se limita a 500 títulos solicitados por proveedor; la búsqueda permite localizar otros títulos.
 
-No se incluyen dominios de terceros activos, descifrado de reproductores, tokens extraídos de HTML ni mecanismos para superar restricciones de acceso. Los streams deben ser directos HLS, MP4 o WebM, reproducibles en el navegador (CORS cuando sea necesario) y pertenecer a un origen configurado. Sin configurar los endpoints, RiffanTV sigue funcionando como única fuente. Las conexiones y carátulas externas requieren una comprobación real una vez configuradas.
+No se incluyen dominios de terceros activos, descifrado de reproductores, tokens extraídos de HTML ni mecanismos para superar restricciones de acceso. Los streams deben ser directos HLS, MP4 o WebM, reproducibles en el navegador (CORS cuando sea necesario) y pertenecer a un origen configurado. Sin configurar los endpoints, el catálogo externo queda vacío. Las conexiones y carátulas externas requieren una comprobación real una vez configuradas.
 
 ### Adaptación del backend Cinemax
 
-La aplicación web conserva su interfaz, su puerto Docker 8080, la ruta `/riffanmovies/` y el respaldo de RiffanTV. Se ha adaptado el contrato de tarjetas y pistas del ZIP Cinemax al servidor Node existente, sin crear un segundo proceso Express ni añadir dependencias de compilación.
+La aplicación web conserva su interfaz, su puerto Docker 8080, la ruta `/riffanmovies/` y la independencia respecto a RiffanTV. Se ha adaptado el contrato de tarjetas y pistas del ZIP Cinemax al servidor Node existente, sin crear un segundo proceso Express.
 
 - `searchParam` (por defecto `q`), `pageParam` (por defecto `page`) y `catalogPages` (1–5) permiten paginar los catálogos y adaptar la búsqueda a endpoints públicos autorizados. Se aceptan `languages`, `lang`, `quality` y `rawM3u8` además de los campos antiguos.
 - `proxyImages: true` entrega carátulas permitidas bajo `/riffanmovies/api/img-proxy`. `proxyMedia: true` permite entregar HLS directo que devuelva el endpoint autorizado, incluidos manifiestos hijos, segmentos, inicialización y claves AES-128 estándar bajo `/riffanmovies/api/hls-proxy/` y `/riffanmovies/api/ts-proxy/`. Ambos están desactivados por defecto. El proxy usa tickets firmados, orígenes permitidos, resolución IPv4 pública fijada a la conexión y límites de tamaño y concurrencia. No acepta una URL arbitraria ni cabeceras de acceso del navegador, ni sigue redirecciones. No implementa extracciones de tokens, descifrado de reproductores de terceros ni DRM.
 - `GET /riffanmovies/api/providers` permite distinguir entre proveedores no configurados, pendientes de consulta y el resultado del último intento de catálogo (correcto, parcial o no disponible). No devuelve claves ni dominios privados. La respuesta de `api/catalog` incluye el mismo estado tras consultar el catálogo.
-- El reproductor conserva HLS.js existente y dispone de recuperación acotada de errores de red y decodificación.
+- HLS.js se instala mediante npm y se sirve desde la propia ruta /riffanmovies/vendor/hls.min.js, sin depender de otra aplicación. El reproductor dispone de recuperación acotada de errores de red y decodificación.
 
 Ejemplo de configuración para un servidor autorizado, sin clave cuando el operador publica el catálogo y las pistas sin autenticación:
 
@@ -70,9 +59,9 @@ Los dominios .example son ilustrativos. Es necesario configurar los endpoints y 
 
 El ZIP contiene las clases Java de los modelos de catálogo, pero no una exportación completa de los títulos y vídeos. Se reconocen `HomeVideoPageEntry`, `HomeVideoEntity`, `RecommandVideosEntity`, `VideoInfoModel` y `VideoBean` en los datos JSON: `list`, `hotVideos`, `recommandVideos`, `vod_name`, `vod_pic`, `vod_year`, `vod_blurb`, `vod_tag`, `vod_collection`, `vod_url`, `play_url` y `episodeNum`. El adaptador también acepta el formato web de `deploy/catalog.example.json`.
 
-Coloca la exportación original autorizada en `deploy/catalog.json` (archivo privado excluido de Git); si está en una API JSON HTTPS autorizada y accesible, añade `ORIGINAL_CATALOG_URL=https://...` en `.env`. La conexión admite GET y POST (formulario o JSON) con credenciales autorizadas proporcionadas por el operador y se cachea durante cinco minutos. No descarga contenido de catálogos privados sin credenciales ni implementa protocolos propietarios. Consulta [el análisis técnico de Movies](deploy/MOVIES_API.md) para conocer los puntos de integración identificados en el APK. No se incluyen catálogos ficticios: sin catálogo configurado, la web muestra un estado vacío. Si un título carece de fuente reproducible, aparece deshabilitado el botón de reproducción. Las películas y series con múltiples entradas ambiguas deberán verificarse con muestras del JSON real.
+La importación local autorizada en deploy/catalog.json (archivo privado excluido de Git) sigue disponible. Las antiguas conexiones a otras APIs de catálogo se han desactivado; las únicas fuentes externas dinámicas son los cuatro adaptadores independientes. No descarga contenido de catálogos privados sin credenciales ni implementa protocolos propietarios. Consulta [el análisis técnico de Movies](deploy/MOVIES_API.md) para conocer los puntos de integración identificados en el APK. No se incluyen catálogos ficticios: sin catálogo configurado, la web muestra un estado vacío. Si un título carece de fuente reproducible, aparece deshabilitado el botón de reproducción. Las películas y series con múltiples entradas ambiguas deberán verificarse con muestras del JSON real.
 
-También puede escanear archivos MP4/WebM/M4V/OGV/MOV bajo `media/`, incluyendo subcarpetas, ofreciendo reproducción directa y soporte para peticiones HTTP Range. El reproductor reproduce HLS si el navegador es compatible de forma nativa; no incluye todavía un motor HLS por JavaScript ni transcoding. La compatibilidad con códecs depende del dispositivo. No se incluye ninguna URL de vídeo no verificada.
+También puede escanear archivos MP4/WebM/M4V/OGV/MOV bajo `media/`, incluyendo subcarpetas, ofreciendo reproducción directa y soporte para peticiones HTTP Range. El reproductor reproduce HLS de forma nativa o mediante HLS.js local; no incluye transcoding. La compatibilidad con códecs depende del dispositivo. No se incluye ninguna URL de vídeo no verificada.
 
 ## Docker en VPS
 
