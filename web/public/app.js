@@ -366,9 +366,20 @@ async function play(retry=false){
     try{
       const Hls=await ensureHls();if(seq!==playSeq||!watch.open)return;
       if(!Hls.isSupported())throw Error('Este navegador no es compatible con HLS.');
-      hls=new Hls({enableWorker:false});hls.attachMedia(video);hls.loadSource(s.url);playing=true;
+      hls=new Hls({enableWorker:false,maxBufferLength:30,backBufferLength:30});
+      const engine=hls;let networkRetries=0,mediaRetries=0;
+      hls.attachMedia(video);hls.loadSource(s.url);playing=true;
       hls.on(Hls.Events.MANIFEST_PARSED,()=>{if(seq===playSeq)requestPlay();});
-      hls.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal&&seq===playSeq)playerError('No se pudo reproducir la señal HLS.');});
+      hls.on(Hls.Events.ERROR,(_,data)=>{
+        if(!data.fatal||seq!==playSeq||hls!==engine||!watch.open)return;
+        if(data.type===Hls.ErrorTypes?.NETWORK_ERROR&&networkRetries++<2&&typeof engine.startLoad==='function'){
+          playerLoading(true,'Reconectando vídeo…');engine.startLoad();return;
+        }
+        if(data.type===Hls.ErrorTypes?.MEDIA_ERROR&&mediaRetries++<1&&typeof engine.recoverMediaError==='function'){
+          playerLoading(true,'Recuperando vídeo…');engine.recoverMediaError();return;
+        }
+        playerError('No se pudo reproducir la señal HLS.');
+      });
     }catch(e){if(seq===playSeq)playerError(e.message||'No se pudo iniciar HLS.');}
     return;
   }
