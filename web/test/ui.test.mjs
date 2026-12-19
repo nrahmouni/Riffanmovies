@@ -174,15 +174,15 @@ test('watch exposes automatic and manual provider selection and retries the fail
   const calls=[];
   context.fetch=async url=>{
     calls.push(new URL(url,'https://own.example/').searchParams);
-    return {ok:true,json:async()=>({url:'https://own.example/video.mp4',mime:'video/mp4',name:calls.length===1?'GnulaHD':'RiffanTV',provider:calls.length===1?'gnula':'riffantv'})};
+    return {ok:true,json:async()=>({url:'https://own.example/video.mp4',mime:'video/mp4',name:calls.length===1?'GnulaHD':'Movidy',provider:calls.length===1?'gnula':'movidy'})};
   };
-  await run("sample[0].remote.provider='riffantv';providers=[{id:'gnula',name:'GnulaHD',playback:true}];riffanTvFallback=true;open(sample[0])");
+  await run("sample[0].remote.provider='providers';providers=[{id:'gnula',name:'GnulaHD',playback:true},{id:'movidy',name:'Movidy',playback:true}];open(sample[0])");
   assert.equal(ids['provider-controls'].hidden,false);
-  assert.deepEqual(ids.provider.children.map(o=>o.value),['auto','gnula','riffantv']);
+  assert.deepEqual(ids.provider.children.map(o=>o.value),['auto','gnula','movidy']);
   await run('play()');assert.equal(calls[0].get('provider'),'auto');
   assert.equal(ids['watch-source-label'].textContent,'Fuente: GnulaHD');
   run("playerError('Fallo de vídeo')");
   await run('play(true)');
   assert.equal(calls[1].get('skip'),'gnula');assert.equal(calls[1].get('retry'),'1');
-  assert.equal(ids['watch-source-label'].textContent,'Fuente: RiffanTV');
+  assert.equal(ids['watch-source-label'].textContent,'Fuente: Movidy');
 });
