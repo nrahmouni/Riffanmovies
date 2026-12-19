@@ -1,5 +1,7 @@
 FROM node:22-alpine
 WORKDIR /app
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY --chown=node:node web/ ./
 ENV NODE_ENV=production PORT=8080 BASE_PATH=/riffanmovies/ MEDIA_ROOT=/media CATALOG_FILE=/config/catalog.json
 USER node
