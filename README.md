@@ -49,6 +49,23 @@ Las películas/series aceptan `id,title,mediaType,tmdbId,year,poster,backdrop,de
 
 No se incluyen dominios de terceros activos, descifrado de reproductores, tokens extraídos de HTML ni mecanismos para superar restricciones de acceso. Los streams deben ser directos HLS, MP4 o WebM, reproducibles en el navegador (CORS cuando sea necesario) y pertenecer a un origen configurado. Sin configurar los endpoints, RiffanTV sigue funcionando como única fuente. Las conexiones y carátulas externas requieren una comprobación real una vez configuradas.
 
+### Adaptación del backend Cinemax
+
+La aplicación web conserva su interfaz, su puerto Docker 8080, la ruta `/riffanmovies/` y el respaldo de RiffanTV. Se ha adaptado el contrato de tarjetas y pistas del ZIP Cinemax al servidor Node existente, sin crear un segundo proceso Express ni añadir dependencias de compilación.
+
+- `searchParam` (por defecto `q`), `pageParam` (por defecto `page`) y `catalogPages` (1–5) permiten paginar los catálogos y adaptar la búsqueda a endpoints públicos autorizados. Se aceptan `languages`, `lang`, `quality` y `rawM3u8` además de los campos antiguos.
+- `proxyImages: true` entrega carátulas permitidas bajo `/riffanmovies/api/img-proxy`. `proxyMedia: true` permite entregar HLS directo que devuelva el endpoint autorizado, incluidos manifiestos hijos, segmentos, inicialización y claves AES-128 estándar bajo `/riffanmovies/api/hls-proxy/` y `/riffanmovies/api/ts-proxy/`. Ambos están desactivados por defecto. El proxy usa tickets firmados, orígenes permitidos, resolución IPv4 pública fijada a la conexión y límites de tamaño y concurrencia. No acepta una URL arbitraria ni cabeceras de acceso del navegador, ni sigue redirecciones. No implementa extracciones de tokens, descifrado de reproductores de terceros ni DRM.
+- `GET /riffanmovies/api/providers` permite distinguir entre proveedores no configurados, pendientes de consulta y el resultado del último intento de catálogo (correcto, parcial o no disponible). No devuelve claves ni dominios privados. La respuesta de `api/catalog` incluye el mismo estado tras consultar el catálogo.
+- El reproductor conserva HLS.js existente y dispone de recuperación acotada de errores de red y decodificación.
+
+Ejemplo de configuración para un servidor autorizado, sin clave cuando el operador publica el catálogo y las pistas sin autenticación:
+
+```dotenv
+RIFFANMOVIES_PROVIDERS_JSON='{"gnula":{"origin":"https://tu-servidor.example","search":"/search","catalog":"/catalog","play":"/play","series":"/series","searchParam":"q","catalogPages":3,"imageOrigins":["https://imagenes.example"],"mediaOrigins":["https://video.example"],"proxyImages":true,"proxyMedia":true}}'
+```
+
+Los dominios .example son ilustrativos. Es necesario configurar los endpoints y orígenes reales autorizados en el VPS; los cuatro nombres de proveedores por sí solos no activan servicios externos. La configuración de un título y una respuesta HTTP correcta no garantizan la reproducción: comprueba también el vídeo real.
+
 ## Catálogo de la aplicación Android
 
 El ZIP contiene las clases Java de los modelos de catálogo, pero no una exportación completa de los títulos y vídeos. Se reconocen `HomeVideoPageEntry`, `HomeVideoEntity`, `RecommandVideosEntity`, `VideoInfoModel` y `VideoBean` en los datos JSON: `list`, `hotVideos`, `recommandVideos`, `vod_name`, `vod_pic`, `vod_year`, `vod_blurb`, `vod_tag`, `vod_collection`, `vod_url`, `play_url` y `episodeNum`. El adaptador también acepta el formato web de `deploy/catalog.example.json`.
