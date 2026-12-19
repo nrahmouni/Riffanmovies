@@ -31,10 +31,10 @@ test('parses authorized HTML cards, lazy-loaded art, relative URLs and series me
 });
 
 test('merges missing artwork into established title without changing its ID or fallback information',()=>{
- const old={id:'riffantv:movie:42',kind:'movie',title:'Película de prueba',year:'2026',poster:'',description:'Original',remote:{provider:'riffantv',tmdbId:42,canPlay:true}};
+ const old={id:'provider:movidy:42',kind:'movie',title:'Película de prueba',year:'2026',poster:'',description:'Original',remote:{provider:'providers',providerId:'movidy',tmdbId:42,canPlay:true}};
  const enriched={id:'provider:gnula:42',kind:'movie',title:'Película de prueba',year:'2026',poster:images+'/cover.jpg',description:'Otra descripción',backdrop:images+'/wide.jpg',remote:{provider:'providers',tmdbId:42,canPlay:true}};
  const merged=mergeProviderCards([old],[enriched]);
- assert.equal(merged.length,1);assert.equal(merged[0].id,old.id);assert.equal(merged[0].remote.provider,'riffantv');
+ assert.equal(merged.length,1);assert.equal(merged[0].id,old.id);assert.equal(merged[0].remote.providerId,'movidy');
  assert.equal(merged[0].poster,enriched.poster);assert.equal(merged[0].backdrop,enriched.backdrop);assert.equal(merged[0].description,old.description);
 });
 
@@ -64,36 +64,36 @@ test('parallel providers respect explicit selection and retry skip; series queri
  const series=await resolvePrimarySeries({providers,item,season:2,fetcher});assert.equal(series.episodes[0].id,'s2e3');
 });
 
-test('server keeps RiffanTV as fallback, filters provider selection and searches independent catalog',async()=>{
- let fail=false,fallbackCalls=0;
- const remote='https://own.example';
- const server=makeServer({providerConfig:config,riffanTvUrl:remote+'/api/channel/get_list',mediaRoot:'/tmp/riffanmovies-no-media',catalogPath:'/tmp/riffanmovies-no-catalog.json',
+test('server plays only independent providers, skips failed ones and rejects the removed source',async()=>{
+ let failGnula=false,legacyCalls=0;
+ const remote='https://removed.example';
+ const second='https://second.example';
+ const server=makeServer({providerConfig:{...config,movidy:{origin:second,play:'/play'}},
+   riffanTvUrl:remote+'/api/channel/get_list',riffanTvFetch:async()=>{legacyCalls++;throw Error('Legacy source must not be used');},
+   mediaRoot:'/tmp/riffanmovies-no-media',catalogPath:'/tmp/riffanmovies-no-catalog.json',
    providerFetch:async url=>{
+     if(url.origin===second)return json({url:second+'/film.mp4',language:'ES'});
      if(url.pathname==='/catalog')return json({items:[{...entry,poster:images+'/cover.jpg'}]});
      if(url.pathname==='/search')return json({items:[{...entry,id:'new',title:'Nuevo título',tmdbId:999,poster:images+'/another.jpg'}]});
-     return fail?json({success:false}):json({url:media+'/film.mp4',language:'ES'});
-   },
-   riffanTvFetch:async(url,options)=>{
-     const u=new URL(url);
-     if(u.pathname==='/api/channel/get_list'){
-       const type=new URLSearchParams(options.body).get('type');
-       return json({[type]:type==='movies'?[{...entry,id:'42',extractUrl:'/api/extract/stream?tmdbId=42'}]:[],pagination:{[type]:{hasMore:false}}});
-     }
-     fallbackCalls++;return json({success:true,mode:'direct',streamUrl:'/public/fallback.mp4'});
+     return failGnula?json({success:false}):json({url:media+'/film.mp4',language:'ES'});
    }
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const base='http://127.0.0.1:'+server.address().port+'/riffanmovies/';
  try{
    const catalog=await (await fetch(base+'api/catalog')).json();
+   assert.equal(catalog.source,'providers');
    assert.equal(catalog.items.length,1);assert.equal(catalog.items[0].poster,images+'/cover.jpg');
+   assert.equal(catalog.riffanTvFallback,undefined);
    const path=base+'api/play?'+new URLSearchParams({id:catalog.items[0].id});
-   const primary=await (await fetch(path)).json();assert.equal(primary.provider,'gnula');assert.equal(fallbackCalls,0);
-   fail=true;
-   const fallback=await (await fetch(path)).json();assert.equal(fallback.provider,'riffantv');assert.equal(fallbackCalls,1);
-   assert.equal((await fetch(path+'&provider=gnula')).status,502);assert.equal(fallbackCalls,1);
+   const primary=await (await fetch(path+'&provider=gnula')).json();assert.equal(primary.provider,'gnula');
+   failGnula=true;
+   const next=await (await fetch(path)).json();assert.equal(next.provider,'movidy');
+   assert.equal((await fetch(path+'&provider=gnula')).status,502);
+   assert.equal((await fetch(path+'&provider=riffantv')).status,400);
    const found=await (await fetch(base+'api/search?q=Nuevo')).json();assert.equal(found.items[0].poster,images+'/another.jpg');
    assert.equal((await fetch(base+'api/search?q=x')).status,400);
-   fail=false;assert.equal((await (await fetch(base+'api/play?'+new URLSearchParams({id:found.items[0].id}))).json()).provider,'gnula');
+   failGnula=false;assert.equal((await (await fetch(base+'api/play?'+new URLSearchParams({id:found.items[0].id,provider:'gnula'}))).json()).provider,'gnula');
+   assert.equal(legacyCalls,0);
  }finally{await new Promise(resolve=>server.close(resolve));}
 });
