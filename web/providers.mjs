@@ -1,5 +1,5 @@
-// Independent provider adapters for operator-authorized catalog/search/playback APIs.
-// No browser tokens, encrypted-player decoding, CAPTCHA handling or arbitrary URL relay.
+// Cinemax catalog/track contract adapted to the RiffanMovies native server.
+// Only operator-authorized catalog endpoints and direct media origins are used.
 import {createHash} from 'node:crypto';
 
 export const PROVIDERS=Object.freeze({gnula:'GnulaHD',movidy:'Movidy',bingetrix:'BingeTrix',seriesmetro:'SeriesMetro'});
@@ -35,7 +35,12 @@ export function parseProviderConfig(raw=''){
     const format=conf.searchFormat||'json',catalogFormat=conf.catalogFormat||'json';
     if(![format,catalogFormat].every(f=>['json','gnula-json','gnula-html','movidy-html','seriesmetro-html'].includes(f)))throw Error('Unknown provider format');
     const imageAllowed=new Set([...allowed,...arr(conf.imageOrigins).map(origin)]);
-    result.push({id,name:PROVIDERS[id],origin:base,allowed,imageAllowed,paths,searchFormat:format,catalogFormat,apiKey:text(conf.apiKey,4096)});
+    const param=(v,fallback)=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(v)?v:fallback;
+    const catalogPages=conf.catalogPages===undefined?1:number(conf.catalogPages,5);
+    if(!catalogPages)throw Error('catalogPages must be between 1 and 5');
+    result.push({id,name:PROVIDERS[id],origin:base,allowed,imageAllowed,paths,searchFormat:format,catalogFormat,
+      searchParam:param(conf.searchParam,'q'),pageParam:param(conf.pageParam,'page'),catalogPages,
+      proxyImages:conf.proxyImages===true,proxyMedia:conf.proxyMedia===true,apiKey:text(conf.apiKey,4096)});
   }
   return result.sort((a,b)=>Object.keys(PROVIDERS).indexOf(a.id)-Object.keys(PROVIDERS).indexOf(b.id));
 }
@@ -53,23 +58,24 @@ function imageFrom(block){
   const srcset=attr(img,'data-srcset')||attr(img,'srcset');
   return attr(img,'data-lazy-src')||attr(img,'data-original')||attr(img,'data-src')||srcset.split(',').pop()?.trim().split(/\s+/)[0]||attr(img,'src')||'';
 }
-function parserCards(html,p,format){
+export function parserCards(html,p,format){
   const parts=format==='seriesmetro-html'?[...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/gi)].map(m=>m[1]):[...html.matchAll(/<a\b[^>]*href=["'][^"']*\/ver\/[^"']+["'][^>]*>[\s\S]{0,1800}?<\/a>/gi)].map(m=>m[0]);
-  const cards=[];
-  for(const block of parts.slice(0,150)){
-    const href=block.match(/href=["']([^"']+)["']/i)?.[1];
+  const cards=[],seen=new Set();
+  for(const block of parts.slice(0,500)){
+    const href=[...block.matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map(m=>m[1]).find(h=>format==='seriesmetro-html'?/\/series?\//i.test(h):/\/ver\//i.test(h));
     if(!href||!httpsUrl(href,p.origin,new Set([p.origin])))continue;
     const u=new URL(href,p.origin),path=u.pathname;
     if(format==='seriesmetro-html'?!/^\/series?\/[^/]+\/?$/.test(path):!/^\/ver\/[^/]+\/?$/.test(path))continue;
     const title=decodeHtml(block.match(/<h[234][^>]*>([\s\S]*?)<\/h[234]>/i)?.[1]||block.match(/<span[^>]*class=["'][^"']*title[^"']*["'][^>]*>([\s\S]*?)<\/span>/i)?.[1]||block.match(/<img[^>]+alt=["']([^"']+)["']/i)?.[1]||attr(block,'title')||path.split('/').filter(Boolean).at(-1)?.replace(/-/g,' '));
-    if(!title)continue;
+    if(!title||seen.has(path))continue;seen.add(path);
     const poster=imageFrom(block);
     const backdrop=attr(block,'data-backdrop')||attr(block,'data-background');
     const description=decodeHtml(block.match(/<p[^>]*class=["'][^"']*(?:description|synopsis|overview)[^"']*["'][^>]*>([\s\S]*?)<\/p>/i)?.[1]||'');
-    const year=block.match(/\b((?:19|20)\d{2})\b/)?.[1]||'';
-    const genre=decodeHtml(attr(block,'data-genre')||block.match(/<span[^>]*class=["'][^"']*(?:genre|genero)[^"']*["'][^>]*>([\s\S]*?)<\/span>/i)?.[1]||'');
-    const rating=attr(block,'data-rating')||'';
-    cards.push({id:path,title,poster,backdrop,description,year,genre,rating,mediaType:format==='seriesmetro-html'||/\bserie[s]?\b|\btemporada\b/i.test(block)?'tv':'movie'});
+    const year=block.match(/(?:gnrd-card-metaline|class=["'][^"']*year)[^>]*>[\s\S]{0,150}?\b((?:19|20)\d{2})\b/i)?.[1]||decodeHtml(block).match(/\b((?:19|20)\d{2})\b/)?.[1]||'';
+    const genre=decodeHtml(attr(block,'data-genre')||block.match(/<(?:span|div)[^>]*class=["'][^"']*(?:genre|genero)[^"']*["'][^>]*>([\s\S]*?)<\/(?:span|div)>/i)?.[1]||'').replace(/\s*·\s*/g,', ');
+    const rating=attr(block,'data-rating')||block.match(/class=["'][^"']*(?:gnrd-(?:cm-)?rating|vote)[^"']*["'][^>]*>[^\d]{0,20}(\d+(?:\.\d+)?)/i)?.[1]||'';
+    const languages=[...block.matchAll(/<span[^>]*class=["'][^"']*gnrd-lang[^"']*["'][^>]*>([^<]+)<\/span>/gi)].map(m=>m[1]);
+    cards.push({id:path,title,poster,backdrop,description,year,genre,rating,languages,mediaType:format==='seriesmetro-html'||/\bserie[s]?\b|\btemporada\b/i.test(block)?'tv':'movie'});
   }
   return cards;
 }
@@ -77,13 +83,13 @@ export function normalizeProviderCard(raw,p){
   if(!raw||typeof raw!=='object')return null;
   const title=decodeHtml(raw.title??raw.name);if(!title)return null;
   const mediaType=/series?|tv|anime/i.test(text(raw.mediaType??raw.kind??raw.type))?'tv':'movie';
-  const tmdbId=number(raw.tmdbId),year=text(raw.year,4),providerId=text(raw.id,200);
+  const tmdbId=number(raw.tmdbId),candidateYear=text(raw.year,4),year=/^\d{4}$/.test(candidateYear)&&Number(candidateYear)>=1888&&Number(candidateYear)<=new Date().getFullYear()+3?candidateYear:'',providerId=text(raw.id,200);
   const id='provider:'+p.id+':'+hash(mediaType+'|'+(providerId||tmdbId||cleanTitle(title)+'|'+year));
   return {id,title,kind:mediaType==='tv'?'series':'movie',year:/^\d{4}$/.test(year)?year:'',genre:arr(raw.genres).map(x=>text(x,60)).join(', ')||text(raw.genre,200),
-    description:decodeHtml(raw.description||raw.overview||raw.synopsis),poster:httpsUrl(raw.poster||raw.posterUrl||raw.img||raw.thumbnail||raw.images?.poster,p.origin,p.imageAllowed||p.allowed),backdrop:httpsUrl(raw.backdrop||raw.backdropUrl||raw.background||raw.images?.backdrop,p.origin,p.imageAllowed||p.allowed),rating:text(raw.rating,12),featured:false,sources:[],episodes:[],
+    description:decodeHtml(raw.description||raw.overview||raw.synopsis),poster:httpsUrl(raw.poster||raw.posterUrl||raw.img||raw.thumbnail||raw.images?.poster,p.origin,p.imageAllowed||p.allowed),backdrop:httpsUrl(raw.backdrop||raw.backdropUrl||raw.background||raw.images?.backdrop,p.origin,p.imageAllowed||p.allowed),rating:text(raw.rating,12),languages:arr(raw.languages).map(v=>text(v,32)).filter(Boolean).slice(0,8),featured:false,sources:[],episodes:[],
     remote:{provider:'providers',providerId:p.id,mediaType,tmdbId,originalTitle:text(raw.originalTitle),canPlay:!!p.paths.play&&(mediaType==='movie'||!!p.paths.series)}};
 }
-function rows(data){return Array.isArray(data)?data:arr(data?.items??data?.results??data?.data);}
+function rows(data){return Array.isArray(data)?data:arr(data?.items??data?.results??data?.data?.items??data?.data?.results??data?.data);}
 async function request(p,url,params,fetcher,signal,format='json'){
   const target=new URL(url);for(const [k,v] of Object.entries(params))if(v!==''&&v!==undefined)target.searchParams.set(k,String(v));
   const timeout=AbortSignal.timeout(6000),combined=signal?AbortSignal.any([signal,timeout]):timeout;
@@ -99,13 +105,21 @@ async function request(p,url,params,fetcher,signal,format='json'){
   const body=Buffer.concat(buffers,size).toString('utf8');
   return format.endsWith('html')?body:JSON.parse(body);
 }
-export async function collectProviderCards(providers,{q='',fetcher=fetch}={}){
+export async function collectProviderCards(providers,{q='',fetcher=fetch,onStatus=()=>{}}={}){
   const configured=providers.filter(p=>q?p.paths.search:p.paths.catalog);
   const results=await Promise.allSettled(configured.map(async p=>{
     const format=q?p.searchFormat:p.catalogFormat;
-    const data=await request(p,q?p.paths.search:p.paths.catalog,q?{q}:{limit:500},fetcher,null,format);
-    const list=format.endsWith('html')?parserCards(data,p,format):rows(data);
-    return list.slice(0,1000).map(x=>normalizeProviderCard(x,p)).filter(Boolean);
+    const pages=Array.from({length:q?1:p.catalogPages},(_,i)=>i+1);
+    const batches=await Promise.allSettled(pages.map(async page=>{
+      const params=q?{[p.searchParam]:q}:{limit:500,...(p.catalogPages>1?{[p.pageParam]:page}:{})};
+      const data=await request(p,q?p.paths.search:p.paths.catalog,params,fetcher,null,format);
+      return (format.endsWith('html')?parserCards(data,p,format):rows(data)).slice(0,1000);
+    }));
+    const good=batches.filter(r=>r.status==='fulfilled');
+    const cards=good.flatMap(r=>r.value).map(x=>normalizeProviderCard(x,p)).filter(Boolean);
+    const unique=[...new Map(cards.map(c=>[c.id,c])).values()];
+    onStatus({id:p.id,state:!good.length?'unavailable':good.length<batches.length?'partial':'ok',items:unique.length});
+    return unique;
   }));
   return results.flatMap(r=>r.status==='fulfilled'?r.value:[]);
 }
@@ -124,6 +138,8 @@ export function mergeProviderCards(base,extra){
       for(const field of ['poster','backdrop','description','genre','year','rating']){
         if(!merged[field]&&item[field])merged[field]=item[field];
       }
+      merged.languages=[...new Set([...arr(current.languages),...arr(item.languages)])];
+      ids.set(item.id,index);
       if(current.remote&&item.remote?.canPlay&&!current.remote.canPlay)merged.remote={...current.remote,canPlay:true};
       result[index]=merged;
     }else{ids.set(item.id,result.length);result.push(item);}
@@ -138,13 +154,15 @@ export function normalizePlayback(data,p,language){
   const list=arr(data?.tracks).length?data.tracks:[data];
   for(const track of list){
     if(!track||track.success===false||track.drm||track.encrypted||['embed','cloud'].includes(track.kind)||['embed','cloud'].includes(track.mode))continue;
-    if(track.language&&String(track.language).toUpperCase()!==lang(language))continue;
-    const url=httpsUrl(track.url??track.streamUrl,p.origin,p.allowed);if(!url)continue;
+    const trackLang=text(track.language??track.lang,32).toUpperCase();
+    const mapped=({CAST:'ES',CAS:'ES',ESP:'ES',CASTELLANO:'ES',ESPAÑOL:'ES',LATINO:'LAT',SUB:'VOSE',ENGLISH:'EN',INGLÉS:'EN'})[trackLang]||trackLang;
+    if(mapped&&mapped!==lang(language))continue;
+    const url=httpsUrl(track.url??track.rawM3u8??track.streamUrl,p.origin,p.allowed);if(!url)continue;
     const mime=text(track.mime,80),kind=text(track.kind??track.mode,20);
     const hls=kind==='hls'||/mpegurl/i.test(mime)||/\.m3u8(?:[?#]|$)/i.test(url);
     const video=/^video\/(mp4|webm|quicktime)$/i.test(mime)||/\.(mp4|m4v|webm|mov)(?:[?#]|$)/i.test(url);
     if(!hls&&!video)continue;
-    return {url,mime:hls?'application/vnd.apple.mpegurl':mime||(/\.webm(?:[?#]|$)/i.test(url)?'video/webm':'video/mp4'),name:p.name,provider:p.id};
+    return {url,mime:hls?'application/vnd.apple.mpegurl':mime||(/\.webm(?:[?#]|$)/i.test(url)?'video/webm':'video/mp4'),name:p.name,provider:p.id,...(track.quality?{quality:text(track.quality,32)}:{})};
   }
   throw Error('NO_AUTHORIZED_DIRECT_STREAM');
 }
@@ -164,8 +182,8 @@ export async function resolvePrimarySeries({providers,item,season,fetcher=fetch}
   try{return await Promise.any(candidates.map(async p=>{
     const data=await request(p,p.paths.series,titleParams(item,requested,null,'ES'),fetcher,abort.signal);
     const info=data.details??data;
-    const activeSeason=number(info.activeSeason,1000)||requested;
-    const episodes=arr(info.episodes).map(e=>{const n=number(e.number??e.episodeNumber,10000),s=number(e.season??e.seasonNumber,1000)||activeSeason;return n?{id:'s'+s+'e'+n,title:text(e.title)||'Episodio '+n,season:s,number:n,sources:[]}:null;}).filter(Boolean);
+    const activeSeason=number(info.activeSeason,1000)||requested;if(activeSeason!==requested)throw Error('WRONG_SEASON');
+    const episodes=arr(info.episodes).map(e=>{const n=number(e.number??e.episodeNumber,10000),s=number(e.season??e.seasonNumber,1000)||activeSeason;return n?{id:'s'+s+'e'+n,title:text(e.title)||'Episodio '+n,season:s,number:n,sources:[]}:null;}).filter(e=>e&&e.season===requested);
     if(!episodes.length)throw Error('NO_EPISODES');
     const seasons=arr(info.seasons).map(v=>({number:number(v.number??v.seasonNumber,1000),name:text(v.name),episodeCount:number(v.episodeCount)})).filter(s=>s.number);
     return {activeSeason,seasons:seasons.length?seasons:[{number:activeSeason,name:'Temporada '+activeSeason,episodeCount:episodes.length}],episodes};
