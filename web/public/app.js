@@ -10,7 +10,7 @@ const meta=i=>[i.kind==='series'?'Serie':'Película',year(i),i.genre,score(i)>0&
 function text(id,value){$(id).textContent=value||'';}
 function picture(el,url){if(el.getAttribute('src')===url&&!el.hidden)return;el.hidden=!url;el.removeAttribute('src');if(url){el.onerror=()=>el.hidden=true;el.src=url;}}
 let heroItems=[],heroIndex=0,loading=true,loadFailed=false;
-let providers=[],riffanTvFallback=false,externalResults=[],externalQuery='',searchSeq=0,searchAbort=null,searchTimer=null,failedProviders=[],activeProvider='';
+let providers=[],externalResults=[],externalQuery='',searchSeq=0,searchAbort=null,searchTimer=null,failedProviders=[],activeProvider='';
 const normalized=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
 const genresOf=i=>String(i.genre||'').split(/[,/|]/).map(g=>g.trim()).filter(Boolean);
 const playable=i=>Boolean(i.remote?.canPlay||i.sources?.length||i.episodes?.length);
@@ -153,7 +153,7 @@ function render(){
   if(loading)return;
   if(!filtered.length){
     text('empty-title',loadFailed&&!source.length?'No se pudo cargar el catálogo':!source.length?'Tu catálogo todavía no está conectado':view==='favorites'&&!q&&!genre?'Tu lista está vacía':'Sin resultados');
-    text('empty-description',!source.length?'Vuelve a intentarlo para conectar con tu catálogo.':view==='favorites'&&!q&&!genre?'Guarda los títulos que te interesan con el botón +.':'Prueba otra búsqueda o selecciona otro género.');
+    text('empty-description',!source.length?(providers.length?'Vuelve a intentarlo para conectar con tu catálogo.':'Configura los proveedores independientes en el servidor.'):view==='favorites'&&!q&&!genre?'Guarda los títulos que te interesan con el botón +.':'Prueba otra búsqueda o selecciona otro género.');
     $('retry').hidden=Boolean(source.length);
   }
   if(home){
@@ -173,7 +173,7 @@ function render(){
 }
 async function load(){
   loading=true;loadFailed=false;text('status','Cargando catálogo…');render();
-  try{const response=await fetch('./api/catalog',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();items=data.items||[];providers=data.providers||[];riffanTvFallback=Boolean(data.riffanTvFallback);
+  try{const response=await fetch('./api/catalog',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();items=data.items||[];providers=data.providers||[];
     const genres=[...new Set(items.flatMap(genresOf))].sort((a,b)=>a.localeCompare(b,'es'));
     const previous=$('genre').value;$('genre').replaceChildren(new Option('Todos los géneros',''),...genres.map(g=>new Option(g,g)));if(genres.includes(previous))$('genre').value=previous;
     selectHero();text('status',(data.warnings||[]).join(' · '));
@@ -202,7 +202,6 @@ function updateSources(){
   const previousProvider=$('provider').value;
   const available=remote?providers.filter(p=>p.playback):[];
   const providerOptions=[new Option('Automático','auto'),...available.map(p=>new Option(p.name,p.id))];
-  if(remote?.provider==='riffantv'&&riffanTvFallback)providerOptions.push(new Option('RiffanTV (respaldo)','riffantv'));
   $('provider').replaceChildren(...providerOptions);
   $('provider').value=providerOptions.some(o=>o.value===previousProvider)?previousProvider:'auto';
   $('provider-controls').hidden=!remote||!available.length;
@@ -309,7 +308,7 @@ function stop(){
   video.removeAttribute('src');video.load();$('player-loading').hidden=true;$('player-failure').hidden=true;text('player-error','');text('watch-elapsed','0:00');syncTransport();stage.classList.toggle('controls-hidden',false);
 }
 function playerLoading(active,message='Conectando vídeo…'){$('player-loading').hidden=!active;if(active){text('player-loading-text',message);$('player-failure').hidden=true;}syncTransport();showControls();}
-function playerError(message){if(activeProvider&&activeProvider!=='riffantv'&&!failedProviders.includes(activeProvider))failedProviders.push(activeProvider);$('player-loading').hidden=true;text('player-error',message);$('player-failure').hidden=false;syncTransport();showControls();}
+function playerError(message){if(activeProvider&&!failedProviders.includes(activeProvider))failedProviders.push(activeProvider);$('player-loading').hidden=true;text('player-error',message);$('player-failure').hidden=false;syncTransport();showControls();}
 function requestPlay(){
   const seq=playSeq;try{const task=video.play();if(task?.catch)task.catch(()=>{if(seq===playSeq&&watch.open&&playing){playerLoading(false);syncTransport();showControls();}});}catch{playerLoading(false);}
 }
@@ -331,7 +330,7 @@ function switchEpisode(delta){
 function ensureHls(){
   if(window.Hls)return Promise.resolve(window.Hls);
   if(!hlsLoader)hlsLoader=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');script.src='/vendor/hls.min.js';script.async=true;
+    const script=document.createElement('script');script.src='./vendor/hls.min.js';script.async=true;
     script.onload=()=>window.Hls?resolve(window.Hls):reject(Error('HLS no disponible'));
     script.onerror=()=>reject(Error('HLS no disponible'));document.head.append(script);
   }).catch(e=>{hlsLoader=null;throw e;});
@@ -355,7 +354,7 @@ async function play(retry=false){
       if(item.kind==='series'){if(!ep)throw Error('Selecciona un episodio.');q.set('season',String(ep.season));q.set('episode',String(ep.number));}
       const response=await fetch('./api/play?'+q,{signal:playAbort.signal,cache:'no-store'});
       const data=await response.json();if(!response.ok)throw Error(data.error||'No hay una señal disponible.');
-      if(seq!==playSeq||selected?.id!==item.id||!watch.open)return;s=data;activeProvider=data.provider||'riffantv';if(data.name){text('watch-source-label','Fuente: '+data.name);$('watch-source-label').hidden=false;}
+      if(seq!==playSeq||selected?.id!==item.id||!watch.open)return;s=data;activeProvider=data.provider||'';if(data.name){text('watch-source-label','Fuente: '+data.name);$('watch-source-label').hidden=false;}
     }catch(e){if(e.name!=='AbortError'&&seq===playSeq)playerError(e.message||'No hay una señal disponible.');return;}
     finally{if(seq===playSeq)$('play').disabled=false;}
   }
