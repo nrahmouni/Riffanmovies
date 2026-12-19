@@ -41,7 +41,7 @@ test('public-IP checks reject local, reserved and mapped addresses',()=>{
 });
 test('provider health, signed image and HLS proxy work beneath /riffanmovies/ with no arbitrary URL relay',async()=>{
   let outside=false;const fetched=[];
-  const s=makeServer({providerConfig:conf,riffanTvUrl:'',originalUrl:'',mediaRoot:'/tmp/riffanmovies-no-media',catalogPath:'/tmp/riffanmovies-no-catalog.json',
+  const s=makeServer({providerConfig:conf,mediaRoot:'/tmp/riffanmovies-no-media',catalogPath:'/tmp/riffanmovies-no-catalog.json',
     providerFetch:async url=>url.pathname==='/catalog'?json({items:[sample]}):json({tracks:[{lang:'ES',kind:'hls',rawM3u8:media+'/index.m3u8'}]}),
     mediaProxyFetch:async (url,{kind,range})=>{
       fetched.push(url.href);
@@ -68,4 +68,17 @@ test('provider health, signed image and HLS proxy work beneath /riffanmovies/ wi
     assert.equal(fetched.length,count);
     outside=true;assert.equal((await fetch(root+play.url)).status,502);
   }finally{await new Promise(resolve=>s.close(resolve));}
+});
+
+test('HLS.js is served locally, including when there are no configured providers',async()=>{
+  const server=makeServer({providerConfig:{},mediaRoot:'/tmp/riffanmovies-no-media',catalogPath:'/tmp/riffanmovies-no-catalog.json'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port+'/riffanmovies/';
+  try{
+    const reply=await fetch(base+'vendor/hls.min.js');assert.equal(reply.status,200);
+    assert.match(reply.headers.get('content-type'),/javascript/);assert.ok((await reply.text()).length>10000);
+    const status=await (await fetch(base+'api/providers')).json();
+    assert.equal(status.source,'independent-providers');assert.ok(status.providers.every(p=>!p.configured));
+    const cat=await (await fetch(base+'api/catalog')).json();assert.equal(cat.items.length,0);assert.ok(cat.warnings.some(w=>w.includes('No hay proveedores')));
+  }finally{await new Promise(resolve=>server.close(resolve));}
 });
