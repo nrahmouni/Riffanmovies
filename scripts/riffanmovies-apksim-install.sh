@@ -176,7 +176,7 @@ http:
           - "$CIDR"
     riffanmovies-entry:
       redirectRegex:
-        regex: "^https://riffantv[.]duckdns[.]org/(riffanmovies-apk/?|seccion/riffanmovies/?)$"
+        regex: "^https://riffantv[.]duckdns[.]org/(riffanmovies-apk/?([?]utm_[^#]*)?|seccion/riffanmovies/?([?].*)?)$"
         replacement: "https://$DOMAIN$PREFIX/?embed=1&app=$APP_ID&skin=off&beam=0"
         permanent: false
     riffanmovies-token:
