@@ -182,7 +182,7 @@ http:
           - "$CIDR"
     clipbox-entry:
       redirectRegex:
-        regex: "^https://riffantv[.]duckdns[.]org/(clipbox-apk/?|seccion/clipbox-apk/?)$"
+        regex: "^https://riffantv[.]duckdns[.]org/(clipbox-apk/?([?]utm_[^#]*)?|seccion/clipbox-apk/?([?].*)?)$"
         replacement: "https://$DOMAIN$PREFIX/?embed=1&app=$APP_ID&device=tv&orientation=landscape&skin=off&beam=0"
         permanent: false
     clipbox-token:
