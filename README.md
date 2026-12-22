@@ -15,7 +15,7 @@ npm start
 
 Abre http://localhost:8080/riffanmovies/.
 
-## Proveedores independientes (únicas fuentes externas)
+## Proveedores independientes
 
 `web/providers.mjs` admite adaptadores de GnulaHD, Movidy, BingeTrix y SeriesMetro con endpoints **autorizados por el operador**. El modo Automático consulta en paralelo los proveedores configurados, acepta la primera respuesta directa compatible con el idioma solicitado y devuelve un error claro cuando ninguno ofrece una fuente. No existe respaldo de RiffanTV. La ficha y la búsqueda conservan títulos, carátulas, fondos, sinopsis, géneros, puntuación y año que existan en las respuestas. Se completan los datos ausentes de los títulos coincidentes sin cambiar sus identificadores originales.
 
@@ -59,7 +59,7 @@ Los dominios .example son ilustrativos. Es necesario configurar los endpoints y 
 
 El ZIP contiene las clases Java de los modelos de catálogo, pero no una exportación completa de los títulos y vídeos. Se reconocen `HomeVideoPageEntry`, `HomeVideoEntity`, `RecommandVideosEntity`, `VideoInfoModel` y `VideoBean` en los datos JSON: `list`, `hotVideos`, `recommandVideos`, `vod_name`, `vod_pic`, `vod_year`, `vod_blurb`, `vod_tag`, `vod_collection`, `vod_url`, `play_url` y `episodeNum`. El adaptador también acepta el formato web de `deploy/catalog.example.json`.
 
-La importación local autorizada en deploy/catalog.json (archivo privado excluido de Git) sigue disponible. Las antiguas conexiones a otras APIs de catálogo se han desactivado; las únicas fuentes externas dinámicas son los cuatro adaptadores independientes. No descarga contenido de catálogos privados sin credenciales ni implementa protocolos propietarios. Consulta [el análisis técnico de Movies](deploy/MOVIES_API.md) para conocer los puntos de integración identificados en el APK. No se incluyen catálogos ficticios: sin catálogo configurado, la web muestra un estado vacío. Si un título carece de fuente reproducible, aparece deshabilitado el botón de reproducción. Las películas y series con múltiples entradas ambiguas deberán verificarse con muestras del JSON real.
+La web admite una exportación autorizada en `deploy/catalog.json` o una fuente dinámica configurada con `MOVIE_CATALOG_URL`. El modo `movie-v3` consulta las secciones y después sus fichas. El modo `direct` lee un único listado. La portada, el buscador y la ficha funcionan con metadatos aunque falten vídeos. Consulta la [configuración y validación del catálogo](deploy/MOVIES_API.md). La instalación sin fuente ni archivos multimedia muestra un catálogo vacío.
 
 También puede escanear archivos MP4/WebM/M4V/OGV/MOV bajo `media/`, incluyendo subcarpetas, ofreciendo reproducción directa y soporte para peticiones HTTP Range. El reproductor reproduce HLS de forma nativa o mediante HLS.js local; no incluye transcoding. La compatibilidad con códecs depende del dispositivo. No se incluye ninguna URL de vídeo no verificada.
 
