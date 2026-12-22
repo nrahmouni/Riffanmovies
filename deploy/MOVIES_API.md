@@ -32,6 +32,12 @@ El segundo APK es distinto: paquete `com.movievn.cinevi`, versión 4.0.0 (40000)
 
 La URL anterior `https://kuht.52s7g.com/` no aparece en los DEX de PPCine 4.0.0. No se encontró una base de datos de títulos estática en el nuevo APK. El servidor de PPCine no se ha verificado en vivo ni se han recuperado credenciales privadas de la app. Se puede seleccionar un endpoint de PPCine en el adaptador si existe autorización para acceder a su API.
 
+### Auditoría completa `MOVIE-4-FULL-AUDIT.zip` (`com.movievn.cinevi` 4.0.0)
+
+- **Identidad confirmada:** paquete `com.movievn.cinevi`, `versionCode 40000`, `versionName 4.0.0`, 12 DEX, 7.947 recursos, 80 jerarquías de layout y 1.069 clases de aplicación.
+- **Protección nativa y bloqueo real documentado:** el APK empaqueta las bibliotecas nativas `libjiagu_sdk_pp_hlsProtected.so` y `libpp_hls.so` (`arm64-v8a` y `armeabi-v7a`) junto con cabeceras de identificación de dispositivo/firma. La integración web nativa **no fabrica firmas ni elude bibliotecas de protección HLS**. Para poblar el catálogo en `/moviesapk/` y `/riffanmovies/` con contenido remoto, el operador debe aportar un endpoint HTTPS autorizado (`MOVIE_CATALOG_URL` / `RIFFANMOVIES_PROVIDERS_JSON`) o una exportación autorizada en `deploy/catalog.json`.
+- **Arranque observado en APKSim (QEMU ARM64):** `firstFrameMs = 538.4 s` (`jvm-main` 12.9s → `apk-indexed` 43.3s → `framework-ready` 320.8s → `activity-resumed` 515.2s → `first-frame` 538.4s), agravado por throttling de CPU (`~466 s` acumulados bajo cuota 2.5 vCPU y `Swap=Mem`). La versión web nativa (`/moviesapk/`) elimina completamente la dependencia de renderizado Android para la navegación y reproducción web.
+
 ## Conexión autorizada
 
 RiffanMovies admite un fichero exportado del catálogo original en deploy/catalog.json, o una URL HTTPS aprobada por el proveedor. En .env se puede configurar ORIGINAL_CATALOG_URL, ORIGINAL_CATALOG_METHOD (GET/POST), ORIGINAL_CATALOG_FORMAT (form/json), ORIGINAL_CATALOG_BODY, ORIGINAL_CATALOG_PAGE_PARAM y ORIGINAL_CATALOG_MAX_PAGES (1-100).

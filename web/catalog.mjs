@@ -112,8 +112,20 @@ export async function fetchOriginal({url,method='GET',format='form',body='',head
         opts.body=data.toString();headers.set('content-type','application/x-www-form-urlencoded');
       }
     }else if(pageParam)target.searchParams.set(pageParam,String(page));
-    const response=await fetcher(target,opts);
-    if(response.status===401||response.status===403)throw new Error('AUTHORIZATION');
+    let response=null,lastErr=null;
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        response=await fetcher(target,opts);
+        if(response.status===401||response.status===403)throw new Error('AUTHORIZATION');
+        if(response.status>=500&&attempt===0){await new Promise(r=>setTimeout(r,250));continue;}
+        break;
+      }catch(err){
+        if(err?.message==='AUTHORIZATION')throw err;
+        lastErr=err;
+        if(attempt===0)await new Promise(r=>setTimeout(r,250));
+      }
+    }
+    if(!response)throw lastErr||new Error('UPSTREAM_NETWORK_ERROR');
     if(!response.ok)throw new Error('UPSTREAM_HTTP_'+response.status);
     const content=await response.text();
     if(content.length>20_000_000)throw new Error('Response too large');

@@ -171,14 +171,26 @@ function render(){
   text('result-count',filtered.length.toLocaleString('es-ES')+(filtered.length===1?' título':' títulos'));
   $('catalog').replaceChildren(...filtered.slice(0,limit).map(i=>card(i)));$('more').hidden=filtered.length<=limit;
 }
+let catalogAbort=null;
 async function load(){
+  catalogAbort?.abort();catalogAbort=new AbortController();
+  const signal=catalogAbort.signal;
   loading=true;loadFailed=false;text('status','Cargando catálogo…');render();
-  try{const response=await fetch('./api/catalog',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();items=data.items||[];providers=data.providers||[];
+  try{
+    let response=null;
+    for(let attempt=0;attempt<2;attempt++){
+      response=await fetch('./api/catalog',{cache:'no-store',signal});
+      if(response.ok||response.status<500)break;
+      if(attempt===0)await new Promise(r=>setTimeout(r,350));
+    }
+    if(!response||!response.ok)throw Error('HTTP '+(response?.status||0));
+    const data=await response.json();if(signal.aborted)return;
+    items=data.items||[];providers=data.providers||[];
     const genres=[...new Set(items.flatMap(genresOf))].sort((a,b)=>a.localeCompare(b,'es'));
     const previous=$('genre').value;$('genre').replaceChildren(new Option('Todos los géneros',''),...genres.map(g=>new Option(g,g)));if(genres.includes(previous))$('genre').value=previous;
     selectHero();text('status',(data.warnings||[]).join(' · '));
-  }catch{loadFailed=true;text('status',items.length?'No se pudo actualizar. Mostrando el último catálogo.':'');}
-  finally{loading=false;render();if($('search').value.trim().length>=2)scheduleSearch();}
+  }catch(err){if(err?.name==='AbortError')return;loadFailed=true;text('status',items.length?'No se pudo actualizar. Mostrando el último catálogo.':'');}
+  finally{if(!signal.aborted){loading=false;render();if($('search').value.trim().length>=2)scheduleSearch();}}
 }
 function cancelSearch(){clearTimeout(searchTimer);searchAbort?.abort();searchSeq++;externalResults=[];externalQuery='';}
 function scheduleSearch(){

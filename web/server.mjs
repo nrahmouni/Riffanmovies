@@ -23,12 +23,15 @@ export function parseRange(value,size) {
 }
 export function makeServer(opts={}) {
   const base=(opts.base||process.env.BASE_PATH||'/riffanmovies/').replace(/\/?$/,'/');
-  if(!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(base)) throw Error('BASE_PATH inválida');
+  const rawBases=opts.bases??(process.env.BASE_PATHS?process.env.BASE_PATHS.split(',').map(s=>s.trim()).filter(Boolean):[base]);
+  const bases=[...new Set([base,...rawBases].map(b=>b.replace(/\/?$/,'/')))];
+  for(const b of bases){if(!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(b)) throw Error('BASE_PATH inválida');}
   const mediaRoot=opts.mediaRoot||process.env.MEDIA_ROOT||path.resolve(here,'../media');
   const catalogPath=opts.catalogPath||process.env.CATALOG_FILE||path.resolve(here,'../deploy/catalog.json');
   const providers=parseProviderConfig(opts.providerConfig??process.env.RIFFANMOVIES_PROVIDERS_JSON??'');
   const providerFetch=opts.providerFetch??fetch;
-  const proxy=createMediaProxy({base,providers,fetcher:opts.mediaProxyFetch});
+  const proxies=new Map(bases.map(b=>[b,createMediaProxy({base:b,providers,fetcher:opts.mediaProxyFetch})]));
+  const proxy=proxies.get(base);
   const providerHealth=new Map();
   const report=({id,...status})=>providerHealth.set(id,status);
   const providerStatus=()=>Object.entries(PROVIDERS).map(([id,name])=>{
@@ -71,20 +74,35 @@ export function makeServer(opts={}) {
     if(req.method!=='GET'&&req.method!=='HEAD') {res.setHeader('Allow','GET, HEAD');return send(res,405,'Método no permitido');}
     try {
       const url=new URL(req.url,'http://localhost'), pathname=url.pathname;
-      if(pathname===base+'healthz') return send(res,200,JSON.stringify({status:'ok'}),'application/json');
-      if(base!=='/'&&pathname===base.slice(0,-1)){res.writeHead(308,{Location:base});return res.end();}
-      if(!pathname.startsWith(base))return send(res,404,'No encontrado');
+      const redirectBase=bases.find(b=>b!=='/'&&pathname===b.slice(0,-1));
+      if(redirectBase){res.writeHead(308,{Location:redirectBase});return res.end();}
+      const matchedBase=bases.find(b=>pathname.startsWith(b));
+      if(!matchedBase)return send(res,404,'No encontrado');
+      const activeProxy=proxies.get(matchedBase)||proxy;
+      const route=pathname.slice(matchedBase.length);
+      if(route==='healthz') return send(res,200,JSON.stringify({status:'ok',bases}),'application/json');
       if(user) {
         const supplied=req.headers.authorization||'', expected='Basic '+Buffer.from(user+':'+password).toString('base64');
         if(!same(supplied,expected)){res.setHeader('WWW-Authenticate','Basic realm="RiffanMovies", charset="UTF-8"');return send(res,401,'Acceso restringido');}
       }
-      const route=pathname.slice(base.length);
-      if(await proxy.handle(route,url,req,res))return;
+      if(await activeProxy.handle(route,url,req,res))return;
       if(route==='api/providers'){
         res.setHeader('Cache-Control','no-store');
         return send(res,200,JSON.stringify({providers:providerStatus(),source:'independent-providers'}),'application/json; charset=utf-8');
       }
-      if(route==='api/catalog'){res.setHeader('Cache-Control','no-store');return send(res,200,JSON.stringify(await catalog()),'application/json; charset=utf-8');}
+      if(route==='api/catalog'){
+        res.setHeader('Cache-Control','no-store');
+        const full=await catalog();
+        const pageParam=url.searchParams.get('page');
+        if(!pageParam)return send(res,200,JSON.stringify(full),'application/json; charset=utf-8');
+        const page=Math.max(1,Number.parseInt(pageParam,10)||1);
+        const pageLimit=Math.min(120,Math.max(1,Number.parseInt(url.searchParams.get('limit')||'60',10)||60));
+        const kindFilter=(url.searchParams.get('kind')||'').trim().toLowerCase();
+        const filtered=kindFilter==='movie'||kindFilter==='series'?full.items.filter(i=>i.kind===kindFilter):full.items;
+        const total=filtered.length,totalPages=Math.max(1,Math.ceil(total/pageLimit));
+        const start=(page-1)*pageLimit;
+        return send(res,200,JSON.stringify({...full,items:filtered.slice(start,start+pageLimit),pagination:{page,limit:pageLimit,total,totalPages,hasMore:start+pageLimit<total}}),'application/json; charset=utf-8');
+      }
       if(route==='api/search'){
         res.setHeader('Cache-Control','no-store');
         const q=(url.searchParams.get('q')||'').trim();
@@ -108,7 +126,7 @@ export function makeServer(opts={}) {
         try {
           const result=route==='api/series'
             ?await resolvePrimarySeries({providers,item,season,fetcher:providerFetch})
-            :proxy.playback(await resolvePrimaryProviders({providers,item,season,episode,language,prefer,skip,fetcher:providerFetch}));
+            :activeProxy.playback(await resolvePrimaryProviders({providers,item,season,episode,language,prefer,skip,fetcher:providerFetch}));
           return send(res,200,JSON.stringify(result),'application/json; charset=utf-8');
         }catch(e){
           const error=prefer!=='auto'?'Ese proveedor no tiene una señal directa disponible; prueba Automático.':'No hay una señal disponible ahora mismo.';
