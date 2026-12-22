@@ -60,3 +60,11 @@ En modo `direct` se conserva la consulta de una única URL. Las opciones adicion
 Comprueba `GET /riffanmovies/api/catalog`. El objeto `upstream` incluye estado y recuento de la fuente y, cuando hay títulos, la hora de actualización. La búsqueda filtra las fichas descargadas. El primer acceso tras el TTL de 30 a 3600 segundos actualiza el catálogo. En modo V3, Compose monta un volumen privado para la última copia de metadatos. En Node sin Compose define `MOVIE_CATALOG_CACHE_DIR` en un directorio dedicado con permiso de escritura. Si falla la actualización se permite la copia anterior durante una hora con `stale: true`. La denegación 401 o 403 invalida esa copia.
 
 Las pruebas utilizan respuestas sintéticas. Para validar la integración real hacen falta dos actualizaciones de la fuente permitida con fecha distinta, `upstream.state=fresh`, fichas verificables de ambos tipos y carátulas accesibles.
+
+### Diagnóstico de arranque de Movie V3
+
+En `classes7.dex`, `BaseResponse.isOk()` comprueba si el campo JSON `code` vale 10000. El transporte HTTP se comprueba por separado. El adaptador de canales requiere esa señal de éxito en los dos pasos.
+
+`SplashActivity` inicia varias operaciones. La consulta de secciones puede ejecutarse antes de que aparezca la portada. En la ruta de arranque que pasa por `u9.c.e`, el resultado de configuración decide si se llama a `u9.c.d`. Si la configuración falla, `isConf(false)` retorna. Si falla la siguiente consulta de anuncios, `setAdInfo(null)` también retorna. Ambos casos pueden dejar visible la pantalla inicial. El mero uso de WebView no permite distinguirlos.
+
+`deploy/movie_screen.py` ejecuta una instancia independiente de la aplicación en el contenedor. Activa los mensajes de la app para ese proceso, los filtra en memoria y solo muestra contadores, estados y el código numérico de configuración de la etiqueta `conftime`. El contador de fallos de red incluye otros servicios de la app. Si faltan los marcadores, la prueba es inconclusa. La herramienta solicita el cierre al terminar las muestras. Un proceso que sale correctamente puede haberse quedado en la pantalla inicial.
