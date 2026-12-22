@@ -101,7 +101,9 @@ export async function fetchChannels({url,headers,body,pages,fetcher}){
       }
       const data=JSON.parse(Buffer.concat(parts).toString('utf8'));
       if([401,403].includes(Number(data?.code)))throw Error('AUTHORIZATION');
-      if(Number(data?.code)>=400)throw Error('CHANNEL_STATUS');
+      // Movie V3 BaseResponse.isOk() in classes7.dex checks code == 10000.
+      if(data?.code==null)throw Error('CHANNEL_FORMAT');
+      if(data.code!==10000 && data.code!=='10000')throw Error('CHANNEL_STATUS');
       if(!Array.isArray(data?.result))throw Error('CHANNEL_FORMAT');
       return data.result;
     }
