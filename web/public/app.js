@@ -13,7 +13,7 @@ let heroItems=[],heroIndex=0,loading=true,loadFailed=false;
 let providers=[],externalResults=[],externalQuery='',searchSeq=0,searchAbort=null,searchTimer=null,failedProviders=[],activeProvider='';
 const normalized=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
 const genresOf=i=>String(i.genre||'').split(/[,/|]/).map(g=>g.trim()).filter(Boolean);
-const playable=i=>Boolean(i.remote?.canPlay||i.sources?.length||i.episodes?.length);
+const playable=i=>Boolean(i.remote?.canPlay||i.sources?.length||i.episodes?.some(e=>e.sources?.length));
 const score=i=>Number.parseFloat(String(i.rating||'').replace(',','.'))||0;
 const year=i=>{const n=Number.parseInt(i.year,10);return n>=1888&&n<=new Date().getFullYear()+1?n:0;};
 const newest=(a,b)=>year(b)-year(a)||score(b)-score(a);
