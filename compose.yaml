@@ -10,10 +10,21 @@ services:
       PORT: "8080"
       MEDIA_ROOT: /media
       CATALOG_FILE: /config/catalog.json
+      MOVIE_CATALOG_CACHE_DIR: /home/node/.riffanmovies
+      MOVIE_CATALOG_MODE: "${MOVIE_CATALOG_MODE:-direct}"
+      MOVIE_CATALOG_URL: "${MOVIE_CATALOG_URL:-}"
+      MOVIE_CATALOG_METHOD: "${MOVIE_CATALOG_METHOD:-GET}"
+      MOVIE_CATALOG_FORMAT: "${MOVIE_CATALOG_FORMAT:-json}"
+      MOVIE_CATALOG_BODY: "${MOVIE_CATALOG_BODY:-}"
+      MOVIE_CATALOG_HEADERS_JSON: "${MOVIE_CATALOG_HEADERS_JSON:-}"
+      MOVIE_CATALOG_PAGE_PARAM: "${MOVIE_CATALOG_PAGE_PARAM:-}"
+      MOVIE_CATALOG_MAX_PAGES: "${MOVIE_CATALOG_MAX_PAGES:-1}"
+      MOVIE_CATALOG_TTL_SECONDS: "${MOVIE_CATALOG_TTL_SECONDS:-300}"
       RIFFANMOVIES_PROVIDERS_JSON: "${RIFFANMOVIES_PROVIDERS_JSON:-}"
       RIFFANMOVIES_USER: "${RIFFANMOVIES_USER:-}"
       RIFFANMOVIES_PASSWORD: "${RIFFANMOVIES_PASSWORD:-}"
     volumes:
+      - movie-cache:/home/node/.riffanmovies
       - "${RIFFANMOVIES_MEDIA_DIR:-./media}:/media:ro"
       - "${RIFFANMOVIES_CONFIG_DIR:-./deploy}:/config:ro"
     security_opt:
@@ -22,3 +33,5 @@ services:
     cap_drop: [ALL]
     tmpfs:
       - /tmp
+volumes:
+  movie-cache: {}
