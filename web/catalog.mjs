@@ -1,3 +1,4 @@
+import {normalizeMovieMetadata, normalizeMovieHome} from './movie-catalog-model.mjs';
 import {createHash} from 'node:crypto';
 import {readdir, realpath, readFile, stat} from 'node:fs/promises';
 import path from 'node:path';
@@ -45,6 +46,7 @@ export function normalize(raw,base) {
   if (!raw || typeof raw!=='object') return null;
   const title=first(raw.title,raw.vod_name,raw.name);
   if (!title) return null;
+  const metadata=normalizeMovieMetadata(raw);
   const items=episodes(raw,base);
   const externalId=first(raw.id,raw.videoId,raw.vod_id);
   const kindText=first(raw.kind,raw.type,raw.moduleName,raw.videoType);
@@ -54,7 +56,7 @@ export function normalize(raw,base) {
   return {id:externalId || hash(title+'|'+first(raw.year,raw.vod_year)), title, kind: series?'series':'movie',
     year:first(raw.year,raw.vod_year), genre:first(raw.genre,raw.vod_tag,raw.tag,raw.category), description:first(raw.description,raw.vod_blurb,raw.simpleDesc,raw.videoDesc),
     poster:artwork(first(raw.poster,raw.vod_pic,raw.coverUrl,raw.cover),base), backdrop:artwork(first(raw.backdrop,raw.banner),base),
-    rating:first(raw.rating,raw.vod_douban_score), featured:raw.featured===true, sources, episodes:series?items:[]};
+    rating:first(raw.rating,raw.vod_douban_score), actors:metadata?.actors||'', director:metadata?.director||'', region:metadata?.region||'', language:metadata?.language||'', totalEpisodes:metadata?.totalEpisodes||'', serial:metadata?.serial||'', completionStatus:metadata?.completionStatus||'', updateStatus:metadata?.updateStatus||'', featured:raw.featured===true, sources, episodes:series?items:[]};
 }
 // Recognize JSON exports of the Android data-model containers, as well as native web format.
 export function extractEntries(raw) {
@@ -118,6 +120,8 @@ export async function fetchOriginal({url,method='GET',format='form',body='',head
     const data=JSON.parse(content);
     if(data?.code===401||data?.code===403)throw new Error('AUTHORIZATION');
     const entries=extractEntries(data);
+    // Keep original records (including playback metadata); use home adapter only as a metadata fallback.
+    if (!entries.length) for (const section of normalizeMovieHome(data?.result??data?.data??data)) for (const item of section.items) entries.push(item);
     let added=0;
     for(const entry of entries){
       const fingerprint=first(entry.id,entry.videoId,entry.vod_id)||hash(first(entry.vod_name,entry.name,entry.title)+'|'+first(entry.vod_year,entry.year));
