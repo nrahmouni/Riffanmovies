@@ -39,12 +39,13 @@ export function makeServer(opts={}) {
   const discovered=new Map();
   const user=opts.user??process.env.RIFFANMOVIES_USER??'', password=opts.password??process.env.RIFFANMOVIES_PASSWORD??'';
   if(Boolean(user)!==Boolean(password)) throw Error('Configura usuario y contraseña juntos.');
+  const snapshot={};
   let cache=null, expires=0, pending=null;
   const catalog=async()=>{
     if(cache&&Date.now()<expires)return cache;
     if(!pending)pending=(async()=>{
       const directCatalog=primaryCards({onStatus:report});
-      const primary=await loadCatalog({base,mediaRoot,catalogPath,originalUrl:opts.originalUrl??process.env.MOVIE_CATALOG_URL,originalOptions:opts.originalOptions??{
+      const primary=await loadCatalog({snapshot,base,mediaRoot,catalogPath,originalUrl:opts.originalUrl??process.env.MOVIE_CATALOG_URL,originalOptions:opts.originalOptions??{
         method:process.env.MOVIE_CATALOG_METHOD||'GET',
         format:process.env.MOVIE_CATALOG_FORMAT||'json',
         body:process.env.MOVIE_CATALOG_BODY||'',
