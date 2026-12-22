@@ -186,3 +186,19 @@ test('watch exposes automatic and manual provider selection and retries the fail
   assert.equal(calls[1].get('skip'),'gnula');assert.equal(calls[1].get('retry'),'1');
   assert.equal(ids['watch-source-label'].textContent,'Fuente: Movidy');
 });
+
+test('Movie cards without streams support hero, genres, search and episode metadata',async()=>{
+  const {ids,run}=fixture();
+  run("items=Array.from({length:6},(_,n)=>({...sample[n%2],id:String(n),remote:null,backdrop:'',genre:'Drama',episodes:[],title:'Título '+n}));selectHero();render()");
+  assert.equal(ids['hero-dots'].children.length,5);
+  assert.equal(ids['hero-play'].hidden,true);
+  assert.equal(ids['genre-shelves'].children.length,1);
+  assert.equal(ids['series-rail'].children.length,3);
+  ids.search.value='titulo 1';ids.search.oninput();
+  assert.equal(ids.catalog.children.length,1);
+  await run("open({...items[1],seasonLinks:[{title:'Temporada 2'}],episodes:[{id:'one',season:2,title:'Inicio',sources:[]}]})");
+  assert.match(ids['detail-meta'].textContent,/Temporada 2/);
+  assert.equal(ids['episode-controls'].hidden,false);
+  assert.equal(ids.play.hidden,true);
+  assert.equal(ids.play.disabled,true);
+});
