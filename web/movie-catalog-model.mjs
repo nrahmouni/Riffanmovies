@@ -4,13 +4,13 @@ const first = (...v) => v.map(text).find(Boolean) || '';
 const list = v => Array.isArray(v) ? v : [];
 export function normalizeMovieMetadata(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const title = first(raw.vod_name, raw.title);
+  const title = first(raw.vod_name, raw.title, raw.name);
   const id = first(raw.videoId, raw.vod_id, raw.id);
   if (!title || !id) return null;
-  return {id, title, year:first(raw.vod_year,raw.year), poster:first(raw.vod_pic,raw.poster),
-    description:first(raw.videoDesc,raw.vod_blurb,raw.description),
-    actors:first(raw.vod_actor), director:first(raw.vod_director), region:first(raw.vod_area),
-    rating:first(raw.vod_douban_score), language:first(raw.vod_lang),
+  return {id, title, year:first(raw.vod_year,raw.year), poster:first(raw.vod_pic,raw.poster,raw.coverUrl),
+    description:first(raw.videoDesc,raw.vod_blurb,raw.description,raw.simpleDesc),
+    actors:first(raw.vod_actor,raw.actor), director:first(raw.vod_director,raw.director), region:first(raw.vod_area,raw.area),
+    rating:first(raw.vod_douban_score), language:first(raw.vod_lang,raw.audio_language_tag),
     totalEpisodes:first(raw.vod_total), serial:first(raw.vod_serial),
     completionStatus:first(raw.vod_isend), updateStatus:first(raw.vod_is_update),
     videoType:first(raw.videoType), seriesInfo:list(raw.series_info),
@@ -44,4 +44,16 @@ export function normalizeMovieHome(raw) {
     }
   }
   return sections;
+}
+
+export function normalizeMovieCategories(raw) {
+  return list(raw).filter(x=>x && typeof x==='object').map(x=>({
+    id:first(x.id), name:first(x.name,x.typeName),
+    tags:list(x.tagList).filter(x=>typeof x==='string')
+  })).filter(x=>x.name);
+}
+export function normalizeMovieSeries(raw) {
+  return list(raw).filter(x=>x && typeof x==='object').map(x=>({
+    id:first(x.vod_id), title:first(x.series), selected:x.default===true
+  })).filter(x=>x.id && x.title);
 }
