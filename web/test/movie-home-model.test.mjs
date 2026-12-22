@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeMovieHome,normalizeMovieMetadata,normalizeMovieCategories,normalizeMovieSeries} from '../movie-catalog-model.mjs';
+const movie={vod_id:'1',vod_name:'Example'};
+test('empty home is safe',()=>assert.deepEqual(normalizeMovieHome(null),[]));
+test('home deduplicates popular titles',()=>assert.equal(normalizeMovieHome({hotVideos:[movie,movie]})[0].items.length,1));
+test('home handles nested collections',()=>assert.equal(normalizeMovieHome({moduleName:'Cinema',block_list:[{vod_list:[movie]}]})[0].items[0].id,'1'));
+test('metadata accepts alternate title and artwork',()=>assert.equal(normalizeMovieMetadata({id:1,name:'Example',coverUrl:'https://example.org/a.jpg'}).poster,'https://example.org/a.jpg'));
+test('categories reject invalid entries',()=>assert.deepEqual(normalizeMovieCategories([null,{}, {id:1,name:'Drama',tagList:['Action',null]}]),[{id:'1',name:'Drama',tags:['Action']}]));
+test('series require identifier and title',()=>assert.deepEqual(normalizeMovieSeries([{vod_id:2,series:'Season 2'},{}]),[{id:'2',title:'Season 2',selected:false}]));
