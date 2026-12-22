@@ -44,7 +44,14 @@ export function makeServer(opts={}) {
     if(cache&&Date.now()<expires)return cache;
     if(!pending)pending=(async()=>{
       const directCatalog=primaryCards({onStatus:report});
-      const primary=await loadCatalog({base,mediaRoot,catalogPath});
+      const primary=await loadCatalog({base,mediaRoot,catalogPath,originalUrl:opts.originalUrl??process.env.MOVIE_CATALOG_URL,originalOptions:opts.originalOptions??{
+        method:process.env.MOVIE_CATALOG_METHOD||'GET',
+        format:process.env.MOVIE_CATALOG_FORMAT||'json',
+        body:process.env.MOVIE_CATALOG_BODY||'',
+        headersJson:process.env.MOVIE_CATALOG_HEADERS_JSON||'',
+        pageParam:process.env.MOVIE_CATALOG_PAGE_PARAM||'',
+        maxPages:process.env.MOVIE_CATALOG_MAX_PAGES||1
+      }});
       primary.items=mergeProviderCards(primary.items,await directCatalog);
       primary.counts={movies:primary.items.filter(i=>i.kind==='movie').length,series:primary.items.filter(i=>i.kind==='series').length};
       primary.source=providers.length?'providers':primary.source;
