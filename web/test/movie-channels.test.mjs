@@ -12,7 +12,7 @@ const metadata={id:0,videoId:123,vod_name:'Película de prueba',vod_pic:'https:/
 const series={id:124,vod_name:'Serie de prueba',vod_total:'12',series_info:[{vod_id:124,series:'Temporada 1',default:true}],
   vod_collection:[{vod_id:124,title:'Inicio',episodeNum:1,vod_url:'https://media.example/private-test-value'},
     {vod_id:124,title:'Anuncio',is_ad:1},{vod_id:124,title:'Final',episodeNum:2}]};
-const response=result=>Response.json({code:200,result});
+const response=result=>Response.json({code:10000,result});
 const modules=block=>[{module_name:'Prueba',block_list:[block]}];
 const paths={catalogPath:'/tmp/no-such-v3-catalog.json',mediaRoot:'/tmp/no-such-v3-media',base:'/riffanmovies/'};
 
@@ -130,4 +130,19 @@ test('V3 restart restores a recent metadata snapshot only for the same configura
   assert.equal((await read(async()=>new Response('',{status:401}))).items.length,0);
   await assert.rejects(fs.stat(file),{code:'ENOENT'});
   assert.equal((await read(offline)).items.length,0);
+});
+
+test('V3 requires the application success code even for HTTP 200 on either step',async()=>{
+  for(const code of [200,0,10001,'500',false]){
+    let calls=0;
+    await assert.rejects(fetchOriginal({url,...options,fetcher:async()=>{
+      calls++;
+      return Response.json({code,result:channels});
+    }}),/CHANNEL_STATUS/);
+    assert.equal(calls,1);
+  }
+  await assert.rejects(fetchOriginal({url,...options,fetcher:async target=>target.href===url
+    ?Response.json({code:'10000',result:channels})
+    :Response.json({code:10002,result:modules({vod_info:metadata})})}),/CHANNEL_STATUS/);
+  await assert.rejects(fetchOriginal({url,...options,fetcher:async()=>Response.json({result:channels})}),/CHANNEL_FORMAT/);
 });
