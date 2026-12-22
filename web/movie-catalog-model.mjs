@@ -22,3 +22,26 @@ export function normalizeMoviePage(raw) {
   const integer = v => Number.isSafeInteger(Number(v)) && Number(v)>=0 && v!==null && v!=='' ? Number(v) : null;
   return {items,page:integer(raw.pageNum),total:integer(raw.total),hasNext:typeof raw.isHasNextPage==='boolean'?raw.isHasNextPage:null};
 }
+
+ // Home structures observed in Movie 4.0.0 metadata models.
+export function normalizeMovieHome(raw) {
+  const sections = [];
+  const add = (id,title,records) => {
+    const items = [...new Map(list(records).map(normalizeMovieMetadata).filter(Boolean).map(x=>[x.id,x])).values()];
+    if (items.length) sections.push({id:String(id),title,items});
+  };
+  if (!raw || typeof raw !== 'object') return sections;
+  add('hot','Popular',raw.hotVideos);
+  add('recommended','Recomendaciones',raw.recommandVideos);
+  for (const [i,module] of (Array.isArray(raw)?raw:[raw]).entries()) {
+    if (!module || typeof module !== 'object') continue;
+    const id=first(module.moduleId,module.module_id,i);
+    const title=first(module.moduleName,module.module_name,'Colección');
+    add(id,title,module.videoList);
+    for (const [j,block] of list(module.block_list).entries()) {
+      if (!block || typeof block !== 'object') continue;
+      add(id+':'+j,first(block.block_name,title),[...list(block.vod_list),block.vod_info]);
+    }
+  }
+  return sections;
+}
