@@ -58,7 +58,9 @@ function card(i,progress,wide=false){
 }
 function latest(i){return Object.values(history).filter(h=>h.id===i.id&&h.time>5&&(!h.duration||h.time<h.duration-15)).sort((a,b)=>b.updated-a.updated)[0];}
 function selectHero(){
-  const pool=items.filter(i=>i.backdrop&&playable(i)).sort((a,b)=>Number(b.featured)-Number(a.featured)||Number(Boolean(year(b)))-Number(Boolean(year(a)))||Number(b.backdrop!==b.poster)-Number(a.backdrop!==a.poster)||newest(a,b));
+  const withArt=items.filter(i=>i.backdrop||i.poster);
+  const preferred=withArt.filter(i=>i.backdrop&&playable(i));
+  const pool=(preferred.length?preferred:withArt).sort((a,b)=>Number(b.featured)-Number(a.featured)||Number(Boolean(year(b)))-Number(Boolean(year(a)))||Number(b.backdrop!==b.poster)-Number(a.backdrop!==a.poster)||newest(a,b));
   const movies=pool.filter(i=>i.kind==='movie'),series=pool.filter(i=>i.kind==='series');
   heroItems=[];const titles=new Set();
   const add=i=>{if(!i||heroItems.length>=5)return;const title=normalized(i.title).trim();if(titles.has(title))return;titles.add(title);heroItems.push(i);};
@@ -66,7 +68,6 @@ function selectHero(){
   while(heroItems.length<5&&queues.some((q,n)=>offsets[n]<q.length)){
     for(let n=0;n<queues.length;n++){const q=queues[n];while(offsets[n]<q.length&&titles.has(normalized(q[offsets[n]].title).trim()))offsets[n]++;if(offsets[n]<q.length)add(q[offsets[n]++]);}
   }
-  if(!heroItems.length)for(const i of items.filter(i=>i.poster&&playable(i)))add(i);
   if(!heroItems.length)add(items[0]);
   heroIndex=0;
 }
@@ -74,7 +75,7 @@ function showHero(){
   const i=heroItems[heroIndex];$('hero').hidden=!i;if(!i)return;
   text('hero-collection','Selección destacada');text('hero-title',i.title);text('hero-meta',meta(i));text('hero-description',i.description);
   $('hero-description').hidden=!i.description;picture($('hero-image'),i.backdrop||i.poster);
-  $('hero-play').disabled=!playable(i);$('hero-play').onclick=()=>open(i,latest(i),true);$('hero-info').onclick=()=>open(i,latest(i));
+  $('hero-play').hidden=$('hero-play').disabled=!playable(i);$('hero-play').onclick=()=>open(i,latest(i),true);$('hero-info').onclick=()=>open(i,latest(i));
   $('hero-favorite').onclick=()=>toggleFavorite(i);favoriteButton($('hero-favorite'),i.id);
   $('hero-picker').hidden=heroItems.length<2;
   $('hero-dots').replaceChildren(...heroItems.map((item,n)=>{
@@ -104,7 +105,7 @@ function shelf(section,id,list){
 // Build editorial collections from the real catalog, not static categories or sample titles.
 function genreCollections(list){
   const byGenre=new Map();
-  for(const item of list){if(!playable(item))continue;for(const genre of new Set(genresOf(item))){if(!byGenre.has(genre))byGenre.set(genre,[]);byGenre.get(genre).push(item);}}
+  for(const item of list){for(const genre of new Set(genresOf(item))){if(!byGenre.has(genre))byGenre.set(genre,[]);byGenre.get(genre).push(item);}}
   const groups=[...byGenre].filter(([,entries])=>entries.length>=6).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'es')).slice(0,6);
   const used=new Set();
   return groups.map(([genre,entries])=>{
@@ -153,7 +154,7 @@ function render(){
   if(loading)return;
   if(!filtered.length){
     text('empty-title',loadFailed&&!source.length?'No se pudo cargar el catálogo':!source.length?'Tu catálogo todavía no está conectado':view==='favorites'&&!q&&!genre?'Tu lista está vacía':'Sin resultados');
-    text('empty-description',!source.length?(providers.length?'Vuelve a intentarlo para conectar con tu catálogo.':'Configura los proveedores independientes en el servidor.'):view==='favorites'&&!q&&!genre?'Guarda los títulos que te interesan con el botón +.':'Prueba otra búsqueda o selecciona otro género.');
+    text('empty-description',!source.length?(providers.length?'Vuelve a intentarlo para conectar con tu catálogo.':'Comprueba la fuente de catálogo configurada en el servidor.'):view==='favorites'&&!q&&!genre?'Guarda los títulos que te interesan con el botón +.':'Prueba otra búsqueda o selecciona otro género.');
     $('retry').hidden=Boolean(source.length);
   }
   if(home){
@@ -206,7 +207,7 @@ function updateSources(){
   $('provider').value=providerOptions.some(o=>o.value===previousProvider)?previousProvider:'auto';
   $('provider-controls').hidden=!remote||!available.length;
   const canPlay=remote?remote.canPlay&&(selected.kind!=='series'||!!selected.episodes.length):sources.length>0;
-  $('play').disabled=!canPlay;$('language-controls').hidden=!remote;
+  $('play').hidden=!remote&&!playable(selected);$('play').disabled=!canPlay;$('language-controls').hidden=!remote;
   text('detail-status',canPlay?'':'Este título no tiene vídeo disponible.');
 }
 function renderEpisodes(){
@@ -236,7 +237,7 @@ async function loadSeason(season,progress,start=false){
 async function open(i,progress,start=false){
   stop();detailAbort?.abort();detailSeq++;seasonLoading=false;failedProviders=[];activeProvider='';$('provider').value='auto';selected={...i,episodes:[...i.episodes]};episodeIndex=0;sourceIndex=0;selectedSeason=progress?.season||1;
   if(progress&&i.episodes.length){let n=i.episodes.findIndex(e=>e.id===progress.episode);if(n>=0)episodeIndex=n;}
-  if(!detail.open)detail.showModal();text('detail-title',i.title);text('detail-meta',meta(i));text('detail-description',i.description);picture($('detail-poster'),i.poster);picture($('detail-backdrop'),i.backdrop||i.poster);detail.scrollTop=0;
+  if(!detail.open)detail.showModal();text('detail-title',i.title);text('detail-meta',[meta(i),...(i.seasonLinks||[]).map(s=>s.title)].filter(Boolean).join(' · '));text('detail-description',i.description);picture($('detail-poster'),i.poster);picture($('detail-backdrop'),i.backdrop||i.poster);detail.scrollTop=0;
   $('season-controls').hidden=true;$('season').replaceChildren();renderEpisodes();updateSources();favoriteButton($('favorite'),i.id,true);
   shelf('related-section','related-rail',relatedTitles(i));
   if(i.remote&&i.kind==='series'){if(start&&playable(i)){showWatch();playerLoading(true,'Cargando episodios…');}await loadSeason(selectedSeason,progress,start);return;}
