@@ -32,9 +32,31 @@ El segundo APK es distinto: paquete `com.movievn.cinevi`, versión 4.0.0 (40000)
 
 La URL anterior `https://kuht.52s7g.com/` no aparece en los DEX de PPCine 4.0.0. No se encontró una base de datos de títulos estática en el nuevo APK. El servidor de PPCine no se ha verificado en vivo ni se han recuperado credenciales privadas de la app. Se puede seleccionar un endpoint de PPCine en el adaptador si existe autorización para acceder a su API.
 
-## Conexión autorizada
+## Actualización del catálogo en RiffanMovies
 
-RiffanMovies admite un fichero exportado del catálogo original en deploy/catalog.json, o una URL HTTPS aprobada por el proveedor. En .env se puede configurar ORIGINAL_CATALOG_URL, ORIGINAL_CATALOG_METHOD (GET/POST), ORIGINAL_CATALOG_FORMAT (form/json), ORIGINAL_CATALOG_BODY, ORIGINAL_CATALOG_PAGE_PARAM y ORIGINAL_CATALOG_MAX_PAGES (1-100).
-ORIGINAL_CATALOG_HEADERS_JSON permite aportar credenciales válidas proporcionadas oficialmente para esta integración; nunca se deben versionar credenciales. Si la API requiere una firma especial no disponible para clientes web, se necesita acceso oficial o una exportación autorizada.
+La implementación usa `MOVIE_CATALOG_*`. Hay dos modos disponibles en el servidor Node y en Compose. La URL permanece vacía por defecto. Guarda la configuración privada fuera del repositorio. Usa un origen HTTPS habilitado para la integración. Los dominios de ejemplo no proporcionan datos.
 
-El adaptador no simula dispositivos, no fabrica firmas, no repite tokens de la app ni descarga contenido protegido. La reproducción depende de que la fuente autorizada sea compatible y accesible por el navegador. La consulta de detalle autenticada no está implementada automáticamente, por lo que las entradas sin fuentes requieren una exportación enriquecida o un API autorizado que las incluya.
+```dotenv
+MOVIE_CATALOG_MODE=movie-v3
+MOVIE_CATALOG_URL=https://catalog.example/api/channel/get_list
+MOVIE_CATALOG_MAX_PAGES=1
+MOVIE_CATALOG_TTL_SECONDS=300
+```
+
+| Paso | Datos de Movie V3 | Evidencia y límites |
+|---|---|---|
+| Secciones | `result[].id` y `channel_name` | `b9.a.c` y `HomeTitleEntry` en la interfaz del APK |
+| Fichas por sección | `channel_id`, `psize=100`, `pn=1` | `HomeRecommendMultipleListViewModel.w` en classes6.dex. El incremento de página depende del servicio contratado. |
+| Módulos | `result[].block_list[].vod_info` o `vod_list[]` | `b9.a.j`, `HomeMultipleEntry` y `BlockListEntry` |
+| Ficha | `id`, `videoId`, `vod_name`, `vod_pic`, `vod_year`, `vod_blurb`, `vod_tag` | `RecommandVideosEntity`. La clasificación por nombre de canal, temporadas y número de episodios es heurística. |
+| Temporadas y episodios | `series_info`, `vod_collection` | `SeriesInfoEntry` y `VideoBean`. La web muestra los datos presentes en el listado. |
+
+En modo `movie-v3` el servidor envía dos tipos de POST de formulario. Lee las secciones y pide `/api/channel/get_info` por cada ID válido en el mismo origen. Solo admite IPv4 pública y el puerto HTTPS estándar. El parámetro opcional `MOVIE_CATALOG_BODY` se aplica únicamente al listado de secciones. `MOVIE_CATALOG_HEADERS_JSON` admite cabeceras del operador para ambas consultas. El servidor omite enlaces de salto, credenciales móviles y reproducción. La URL debe apuntar al origen final autorizado. El conector no registra dispositivos, genera firmas privadas ni sigue cambios de dominio de la app.
+
+El límite inicial es una página por sección. La lectura termina al agotar las páginas configuradas, recibir una página vacía o repetir los identificadores. Cada actualización admite hasta 48 secciones, 80 peticiones, 20 000 fichas, 32 MiB en total y 25 segundos de lecturas HTTP. Ante 502, 503 o 504 se permite un reintento por petición. Los listados de portada podrían representar solo parte del catálogo.
+
+En modo `direct` se conserva la consulta de una única URL. Las opciones adicionales son `MOVIE_CATALOG_METHOD`, `MOVIE_CATALOG_FORMAT`, `MOVIE_CATALOG_BODY`, `MOVIE_CATALOG_PAGE_PARAM` y `MOVIE_CATALOG_MAX_PAGES`. También se admiten exportaciones autorizadas en `deploy/catalog.json`.
+
+Comprueba `GET /riffanmovies/api/catalog`. El objeto `upstream` incluye estado y recuento de la fuente y, cuando hay títulos, la hora de actualización. La búsqueda filtra las fichas descargadas. El primer acceso tras el TTL de 30 a 3600 segundos actualiza el catálogo. En modo V3, Compose monta un volumen privado para la última copia de metadatos. En Node sin Compose define `MOVIE_CATALOG_CACHE_DIR` en un directorio dedicado con permiso de escritura. Si falla la actualización se permite la copia anterior durante una hora con `stale: true`. La denegación 401 o 403 invalida esa copia.
+
+Las pruebas utilizan respuestas sintéticas. Para validar la integración real hacen falta dos actualizaciones de la fuente permitida con fecha distinta, `upstream.state=fresh`, fichas verificables de ambos tipos y carátulas accesibles.

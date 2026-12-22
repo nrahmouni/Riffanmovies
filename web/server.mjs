@@ -39,12 +39,16 @@ export function makeServer(opts={}) {
   const discovered=new Map();
   const user=opts.user??process.env.RIFFANMOVIES_USER??'', password=opts.password??process.env.RIFFANMOVIES_PASSWORD??'';
   if(Boolean(user)!==Boolean(password)) throw Error('Configura usuario y contraseña juntos.');
+  const snapshot={};
+  const ttl=Number(opts.catalogTtl??process.env.MOVIE_CATALOG_TTL_SECONDS??300);
+  const refreshMs=Number.isInteger(ttl)&&ttl>=30&&ttl<=3600?ttl*1000:300000;
   let cache=null, expires=0, pending=null;
   const catalog=async()=>{
     if(cache&&Date.now()<expires)return cache;
     if(!pending)pending=(async()=>{
       const directCatalog=primaryCards({onStatus:report});
-      const primary=await loadCatalog({base,mediaRoot,catalogPath,originalUrl:opts.originalUrl??process.env.MOVIE_CATALOG_URL,originalOptions:opts.originalOptions??{
+      const primary=await loadCatalog({snapshot,cacheDir:opts.cacheDir??process.env.MOVIE_CATALOG_CACHE_DIR,base,mediaRoot,catalogPath,originalUrl:opts.originalUrl??process.env.MOVIE_CATALOG_URL,originalOptions:opts.originalOptions??{
+        mode:process.env.MOVIE_CATALOG_MODE||'direct',
         method:process.env.MOVIE_CATALOG_METHOD||'GET',
         format:process.env.MOVIE_CATALOG_FORMAT||'json',
         body:process.env.MOVIE_CATALOG_BODY||'',
@@ -55,11 +59,15 @@ export function makeServer(opts={}) {
       primary.items=mergeProviderCards(primary.items,await directCatalog);
       primary.counts={movies:primary.items.filter(i=>i.kind==='movie').length,series:primary.items.filter(i=>i.kind==='series').length};
       primary.source=providers.length?'providers':primary.source;
-      if(!providers.length)primary.warnings.push('No hay proveedores independientes configurados.');
+      if(!providers.length&&primary.upstream.state==='disabled')primary.warnings.push('No hay proveedores independientes configurados.');
       else if(providerStatus().some(p=>p.state==='unavailable'||p.state==='partial'))primary.warnings.push('Algún proveedor no pudo completar su catálogo.');
       primary.providers=publicProviders(providers);
       primary.providerStatus=providerStatus();
-      cache=primary;expires=Date.now()+(providers.length?300000:15000);return primary;
+      const wait=primary.upstream.state==='disabled'?(providers.length?300000:15000):refreshMs;
+      cache=primary;
+      expires=Date.now()+wait;
+      if(primary.upstream.stale)expires=Math.min(expires,snapshot.time+3600000);
+      return primary;
     })().finally(()=>{pending=null;});
     return pending;
   };
@@ -91,7 +99,10 @@ export function makeServer(opts={}) {
         if(q.length<2||q.length>120)return send(res,400,JSON.stringify({error:'Búsqueda inválida'}),'application/json');
         const hits=await primaryCards({q});
         const list=(await catalog()).items;
-        const mapped=mergeProviderCards([],hits.map(hit=>{const match=list.find(i=>i.id===hit.id||sameTitle(i,hit));return match?mergeProviderCards([match],[hit])[0]:hit;}));
+        const fold=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+        const term=fold(q);
+        const matches=list.filter(i=>fold([i.title,i.genre,i.description].join(' ')).includes(term)).slice(0,100);
+        const mapped=mergeProviderCards(matches,hits.map(hit=>{const match=list.find(i=>i.id===hit.id||sameTitle(i,hit));return match?mergeProviderCards([match],[hit])[0]:hit;}));
         for(const hit of mapped){if(hit.remote?.provider==='providers'){discovered.set(hit.id,{item:hit,expires:Date.now()+600000});}}
         for(const [id,value] of discovered)if(value.expires<Date.now()||discovered.size>500)discovered.delete(id);
         return send(res,200,JSON.stringify({items:mapped}),'application/json; charset=utf-8');

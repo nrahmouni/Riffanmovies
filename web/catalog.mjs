@@ -1,6 +1,7 @@
-import {normalizeMovieMetadata, normalizeMovieHome} from './movie-catalog-model.mjs';
-import {createHash} from 'node:crypto';
-import {readdir, realpath, readFile, stat} from 'node:fs/promises';
+import {fetchChannels} from './movie-channels.mjs';
+import {normalizeMovieMetadata, normalizeMovieHome, normalizeMovieSeries} from './movie-catalog-model.mjs';
+import {createHash,randomUUID} from 'node:crypto';
+import {readdir, realpath, readFile, stat, writeFile, rename, unlink} from 'node:fs/promises';
 import path from 'node:path';
 
 export const VIDEO_EXT = new Set(['.mp4','.webm','.m4v','.ogv','.mov','.m3u8','.ts','.m4s']);
@@ -37,10 +38,17 @@ function artwork(v, base) { if (!v) return ''; return safeHttps(v) || (IMAGE_EXT
 function dedupeSources(s) { return [...new Map(s.filter(Boolean).map(x=>[x.url,x])).values()]; }
 function episodes(raw,base) {
   const entries = arr(raw.episodes).length ? raw.episodes : arr(raw.vod_collection);
-  return entries.map((e,i)=>{
+  const ids=new Set();
+  return entries.filter(e=>e && typeof e==='object').map((e,i)=>{
     const ss=dedupeSources([...(arr(e.sources).map(v=>source(v,base))),source(e,base)]);
-    return {id:first(e.id,e.vod_id,'ep-'+(i+1)),title:first(e.title,e.name,'Episodio '+(i+1)),season:Number(e.season)||1,number:Number(e.number||e.episodeNum)||i+1,sources:ss};
-  }).filter(e=>e.sources.length);
+    const season=Number(e.season)||1, number=Number(e.number||e.episodeNum)||i+1;
+    const key=first(e.id,e.vod_id,'ep-'+season+'-'+number);
+    let id=key;
+    if(ids.has(id)) id=key+'-'+season+'-'+number;
+    while(ids.has(id)) id+='-dup';
+    ids.add(id);
+    return {id,title:first(e.title,e.name,'Episodio '+(i+1)),season,number,sources:ss};
+  });
 }
 export function normalize(raw,base) {
   if (!raw || typeof raw!=='object') return null;
@@ -51,18 +59,19 @@ export function normalize(raw,base) {
   const externalId=first(raw.id,raw.videoId,raw.vod_id);
   const kindText=first(raw.kind,raw.type,raw.moduleName,raw.videoType);
   const explicitMovie=/movie|pel[ií]cula|cine|film/i.test(kindText);
-  const series=/series|serie|tv|televisi/i.test(kindText)||(!explicitMovie&&items.length>1);
+  const series=/series|serie|tv|televisi/i.test(kindText)||(!explicitMovie&&(items.length>1||arr(raw.series_info).length>0||arr(raw.episodes).length>0));
   const sources=dedupeSources([...arr(raw.sources).map(v=>source(v,base)),source(raw,base),...(!series ? items.flatMap(e=>e.sources) : [])]);
   return {id:externalId || hash(title+'|'+first(raw.year,raw.vod_year)), title, kind: series?'series':'movie',
     year:first(raw.year,raw.vod_year), genre:first(raw.genre,raw.vod_tag,raw.tag,raw.category), description:first(raw.description,raw.vod_blurb,raw.simpleDesc,raw.videoDesc),
     poster:artwork(first(raw.poster,raw.vod_pic,raw.coverUrl,raw.cover),base), backdrop:artwork(first(raw.backdrop,raw.banner),base),
-    rating:first(raw.rating,raw.vod_douban_score), actors:metadata?.actors||'', director:metadata?.director||'', region:metadata?.region||'', language:metadata?.language||'', totalEpisodes:metadata?.totalEpisodes||'', serial:metadata?.serial||'', completionStatus:metadata?.completionStatus||'', updateStatus:metadata?.updateStatus||'', featured:raw.featured===true, sources, episodes:series?items:[]};
+    rating:first(raw.rating,raw.vod_douban_score), actors:metadata?.actors||'', director:metadata?.director||'', region:metadata?.region||'', language:metadata?.language||'', totalEpisodes:metadata?.totalEpisodes||'', serial:metadata?.serial||'', completionStatus:metadata?.completionStatus||'', updateStatus:metadata?.updateStatus||'', featured:raw.featured===true, sources, episodes:series?items:[],
+    ...(series&&arr(raw.series_info).length?{seasonLinks:normalizeMovieSeries(raw.series_info)}:{})};
 }
 // Recognize JSON exports of the Android data-model containers, as well as native web format.
 export function extractEntries(raw) {
   if (Array.isArray(raw)) return raw.flatMap(extractEntries);
   if (!raw || typeof raw!=='object') return [];
-  if (first(raw.title,raw.vod_name,raw.name) && (raw.sources||raw.file||raw.url||raw.vod_name||raw.coverUrl||raw.videoId||raw.kind||raw.play_url||raw.episodes)) return [raw];
+  if (first(raw.title,raw.vod_name,raw.name) && (raw.sources||raw.file||raw.url||raw.vod_name||raw.coverUrl||raw.videoId||raw.kind||raw.play_url||raw.episodes||raw.vod_id||raw.series_info)) return [raw];
   return ['items','list','hotVideos','recommandVideos','recommendVideos','data','result','videos','movies','series','results','block_list','vod_info','vod_list','videoList'].flatMap(key=>extractEntries(raw[key]));
 }
 async function scan(root,dir=root,base,depth=0) {
@@ -81,7 +90,7 @@ async function scan(root,dir=root,base,depth=0) {
   return films;
 }
 // Operator-configured endpoint and official credentials; never synthesize app signatures.
-export async function fetchOriginal({url,method='GET',format='form',body='',headersJson='',pageParam='',maxPages=1,fetcher=fetch}) {
+export async function fetchOriginal({url,mode='direct',method='GET',format='form',body='',headersJson='',pageParam='',maxPages=1,fetcher}) {
   if(!safeHttps(url)) throw new Error('HTTPS required');
   method=method.toUpperCase();
   if(!['GET','POST'].includes(method)||!['form','json'].includes(format))throw new Error('Invalid method or body format');
@@ -96,6 +105,9 @@ export async function fetchOriginal({url,method='GET',format='form',body='',head
   }
   let pages=Number(maxPages);
   if(!Number.isInteger(pages)||pages<1||pages>100)throw new Error('Invalid page limit');
+  if(mode==='movie-v3')return fetchChannels({url,headers,body,pages,fetcher});
+  if(mode!=='direct')throw Error('Invalid catalog mode');
+  fetcher??=fetch;
   if(!pageParam)pages=1;
   let result=[];
   const seen=new Set();
@@ -118,7 +130,7 @@ export async function fetchOriginal({url,method='GET',format='form',body='',head
     const content=await response.text();
     if(content.length>20_000_000)throw new Error('Response too large');
     const data=JSON.parse(content);
-    if(data?.code===401||data?.code===403)throw new Error('AUTHORIZATION');
+    if([401,403].includes(Number(data?.code)))throw new Error('AUTHORIZATION');
     const entries=extractEntries(data);
     // Keep original records (including playback metadata); use home adapter only as a metadata fallback.
     if (!entries.length) for (const section of normalizeMovieHome(data?.result??data?.data??data)) for (const item of section.items) entries.push(item);
@@ -132,17 +144,61 @@ export async function fetchOriginal({url,method='GET',format='form',body='',head
   }
   return result;
 }
-export async function loadCatalog({base,mediaRoot,catalogPath,originalUrl,originalOptions={}}) {
+// Only V3's allowlisted, metadata-only projection may be persisted.
+// A direct feed could include short-lived playback URLs or private fields.
+async function saveMetadata(file,key,time,entries){
+  const temp=file+'.'+randomUUID();
+  try{
+    await writeFile(temp,JSON.stringify({key,time,entries}),{flag:'wx',mode:0o600});
+    await rename(temp,file);
+  }finally{await unlink(temp).catch(()=>{});}
+}
+export async function loadCatalog({base,mediaRoot,catalogPath,originalUrl,originalOptions={},snapshot={},cacheDir}) {
   const warnings=[]; let raw=[];
+  let upstream={state:'disabled',count:0};
   try { raw=extractEntries(JSON.parse(await readFile(catalogPath,'utf8'))); }
   catch(e) { if(e.code!=='ENOENT') warnings.push('No se pudo leer el catálogo configurado.'); }
   if(originalUrl) {
+    const file=cacheDir&&originalOptions.mode==='movie-v3'?path.join(cacheDir,'movie-v3.json'):null;
+    const key=hash(JSON.stringify([originalUrl,originalOptions.mode,originalOptions.body,originalOptions.headersJson,originalOptions.maxPages]));
+    const discard=async()=>{
+      if(file)await unlink(file).catch(e=>{if(e.code!=='ENOENT')warnings.push('No se pudo borrar la copia de disco.');});
+    };
     try {
       const sourceEntries=await fetchOriginal({url:originalUrl,...originalOptions});
-      if(!sourceEntries.length) warnings.push('El catálogo original no devolvió títulos reconocibles.');
-      raw.push(...sourceEntries);
+      const valid=sourceEntries.filter(item=>normalize(item,base));
+      if(!valid.length) throw Error('EMPTY');
+      snapshot.key=key;
+      snapshot.entries=valid;
+      snapshot.time=Date.now();
+      if(file)await saveMetadata(file,key,snapshot.time,valid).catch(async()=>{
+        await discard();
+        warnings.push('No se pudo guardar la copia de disco.');
+      });
+      raw.push(...valid);
+      upstream={state:'fresh',count:valid.length,updatedAt:new Date(snapshot.time).toISOString()};
     } catch(e) {
-      warnings.push(e.message==='AUTHORIZATION'?'La API original requiere autorización válida.':'No se pudo conectar al catálogo original configurado.');
+      const denied=e.message==='AUTHORIZATION';
+      if(denied){
+        delete snapshot.entries;
+        await discard();
+      }else if(file&&!snapshot.entries){
+        try{
+          const saved=JSON.parse(await readFile(file,'utf8'));
+          if(saved.key===key&&Number.isSafeInteger(saved.time)&&saved.time<=Date.now()&&
+              Date.now()-saved.time<3600000&&Array.isArray(saved.entries)&&saved.entries.length){
+            Object.assign(snapshot,{key,time:saved.time,entries:saved.entries});
+          }else await discard();
+        }catch(error){if(error.code!=='ENOENT')await discard();}
+      }
+      upstream={state:denied?'unauthorized':e.message==='EMPTY'?'empty':'failed',count:0};
+      warnings.push(denied?'La API original requiere autorización válida.':
+        e.message==='EMPTY'?'El catálogo original no devolvió títulos reconocibles.':'No se pudo conectar al catálogo original configurado.');
+      if(!denied && snapshot.key===key && snapshot.entries && Date.now()-snapshot.time<3600000){
+        raw.push(...snapshot.entries);
+        upstream={...upstream,stale:true,count:snapshot.entries.length,updatedAt:new Date(snapshot.time).toISOString()};
+        warnings.push('Se muestra la última copia disponible del catálogo.');
+      }
     }
   }
   const configured=raw.map(x=>normalize(x,base)).filter(Boolean);
@@ -150,5 +206,5 @@ export async function loadCatalog({base,mediaRoot,catalogPath,originalUrl,origin
   let local=[];
   try { local=(await scan(mediaRoot,mediaRoot,base)).filter(i=>!i.sources.some(s=>seen.has(s.url))); } catch { warnings.push('No se pudo explorar la carpeta multimedia.'); }
   const items=[...new Map([...configured,...local].map(i=>[i.id,i])).values()];
-  return {items,warnings,source:originalUrl?'original-url':configured.length?'catalog-file':'local-media'};
+  return {items,warnings,upstream,source:upstream.count?'original-url':configured.length?'catalog-file':'local-media'};
 }
