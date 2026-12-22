@@ -1,4 +1,4 @@
-"""One standalone Movie UI check inside APKSim. Only anonymous counts leave the process."""
+"""One standalone Movie UI check inside APKSim. Filter app diagnostics in memory. Never print or save raw log lines."""
 import collections
 import json
 import os
@@ -52,6 +52,12 @@ def read_ui(port, password, command):
             sock.sendall((command+'\n').encode())
             if command=='quit':
                 return
+            if command=='network failures':
+                raw=lines.readline(16384)
+                match=re.match(rb'(\d{1,8}) failed\b',raw)
+                if not match:
+                    return 'sin contador de red'
+                return f'fallos de red generales={int(match[1])}'
             data=json.loads(lines.readline(8000000))
             if not isinstance(data, dict) or not isinstance(data.get('windows'),list):
                 raise ValueError()
@@ -59,7 +65,19 @@ def read_ui(port, password, command):
 
 
 def events(stream, counts):
-    for line in stream:
+    # Movie V3 u9.c and u9.c$a log these markers. resp.isOk() prints
+    # getCode(), not a boolean. Only emit fixed labels and small integer codes.
+    for line in iter(lambda:stream.readline(65536),b''):
+        if b'conftime' in line:
+            if 'conf开始:'.encode() in line:
+                counts['config_iniciada']+=1
+            if 'conf完成:'.encode() in line:
+                counts['config_callback']+=1
+            match=re.search(rb'resp\.isOk\(\):\s*(-?\d{1,6})\s*$',line)
+            if match:
+                counts['codigo_config']=int(match[1])
+            if b'resp.getResult()' in line:
+                counts['config_aceptada']+=1
         for mark in ('apk-indexed','framework-ready','first-frame','WebView.loadDataWithBaseURL',
                      'UnknownHostException','SSLHandshakeException','SocketTimeoutException'):
             if mark.encode() in line:
@@ -82,9 +100,12 @@ def main():
                  '--control',str(port),'--control-token-file',str(auth),APK]
         start=time.monotonic()
         print('Abriendo Movie sin emitir vídeo. Límite de prueba de 7 minutos.')
-        proc=subprocess.Popen(command,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+        proc=subprocess.Popen(command,env={**os.environ,'APKSIM_LOGCAT':'1'},
+                              stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         counts=collections.Counter()
-        threading.Thread(target=events,args=(proc.stdout,counts),daemon=True).start()
+        reader=threading.Thread(target=events,args=(proc.stdout,counts),daemon=True)
+        reader.start()
+        network='sin lectura de red'
         samples=0
         ready=None
         last=-30
@@ -99,7 +120,12 @@ def main():
                         result=read_ui(port,key,'ui tree')
                         print(f'{int(time.monotonic()-start)}s | {result}')
                         samples+=1
-                        if samples>=4:
+                        try:
+                            network=read_ui(port,key,'network failures')
+                        except OSError:
+                            pass
+                        if samples>=4 and (not result.startswith('SplashActivity ') or
+                                'codigo_config' in counts or samples>=6):
                             break
                     except PermissionError:
                         print('El canal local rechazó el acceso. Prueba inconclusa.')
@@ -126,6 +152,16 @@ def main():
                     except subprocess.TimeoutExpired:
                         proc.kill()
                         proc.wait()
+            reader.join(2)
+            print('Resumen de inicio |',network)
+            if 'codigo_config' in counts:
+                print('Configuración recibida | código de la app',counts['codigo_config'])
+            elif counts['config_callback']:
+                print('Fin de consulta sin código de aplicación observado.')
+            elif counts['config_iniciada']:
+                print('Consulta de configuración iniciada sin final observado.')
+            else:
+                print('No hay marcadores de configuración visibles. Resultado inconcluso.')
             print('Salida',proc.returncode,'| Lecturas válidas',samples)
             print('Eventos generales',dict(counts))
             if not samples:
